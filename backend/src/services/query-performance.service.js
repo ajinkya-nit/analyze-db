@@ -1,4 +1,7 @@
-import { openPostgresCustomer, explainPostgres } from '../database/adapters/postgres-customer.adapter.js';
+import {
+  openPostgresCustomer,
+  explainPostgres,
+} from '../database/adapters/postgres-customer.adapter.js';
 import { openCustomerDatabase } from '../database/customer-mysql.js';
 
 import * as projectRepository from '../repositories/project.repository.js';
@@ -66,7 +69,9 @@ export async function analyzeQueryPerformance(
     password = decryptCredential(credential.password_encrypted);
 
     stage = 'connect';
-    externalConnection = await (postgres ? openPostgresCustomer : openCustomerDatabase)({
+    externalConnection = await (
+      postgres ? openPostgresCustomer : openCustomerDatabase
+    )({
       host: connection.host,
       port: Number(connection.port),
       user: connection.username,
@@ -75,7 +80,12 @@ export async function analyzeQueryPerformance(
     });
 
     stage = 'explain';
-    if (postgres) return await explainPostgres(externalConnection, sql, connection.database_name);
+    if (postgres)
+      return await explainPostgres(
+        externalConnection,
+        sql,
+        connection.database_name
+      );
     const plan = await explainSelectQuery(externalConnection, sql);
 
     stage = 'plan';
@@ -152,7 +162,7 @@ export async function analyzeQueryPerformance(
     }
 
     if (
-      ['42601','42P01','42703','42501'].includes(error.code) ||
+      ['42601', '42P01', '42703', '42501'].includes(error.code) ||
       error.code === 'ER_PARSE_ERROR' ||
       error.code === 'ER_BAD_FIELD_ERROR' ||
       error.code === 'ER_NO_SUCH_TABLE' ||

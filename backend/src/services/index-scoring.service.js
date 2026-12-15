@@ -303,8 +303,10 @@ export function scoreIndexCandidate(candidate) {
       : scan && reliable && score >= 75 && !candidate.sortMayRequireFilesort
         ? 'high'
         : 'medium';
-  const review = Boolean(evidence) && !fullyCovered && !small && !efficient && score >= 50;
-  if (!evidence) warnings.push('No matching plan evidence. Advisory SQL withheld.');
+  const review =
+    Boolean(evidence) && !fullyCovered && !small && !efficient && score >= 50;
+  if (!evidence)
+    warnings.push('No matching plan evidence. Advisory SQL withheld.');
 
   if (fullyCovered) {
     warnings.push('An existing index already covers this candidate.');

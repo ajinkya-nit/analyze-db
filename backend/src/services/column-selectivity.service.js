@@ -1,5 +1,4 @@
-
-const LOW_SELECTIVITY_THRESHOLD = 0.10;
+const LOW_SELECTIVITY_THRESHOLD = 0.1;
 
 function toFiniteNumber(value) {
   if (value === null || value === undefined || value === '') {
@@ -69,9 +68,7 @@ function normalizeBucketFrequency(value) {
 }
 
 function getHistogramBuckets(histogram) {
-  return Array.isArray(histogram?.buckets)
-    ? histogram.buckets
-    : [];
+  return Array.isArray(histogram?.buckets) ? histogram.buckets : [];
 }
 
 function estimateSingletonEquality(histogram, value) {
@@ -93,9 +90,7 @@ function estimateSingletonEquality(histogram, value) {
       return {
         selectivity: clamp(cumulative - previousCumulative),
         source: 'histogram_singleton',
-        confidence: histogram.samplingRate === 1
-          ? 'high'
-          : 'medium',
+        confidence: histogram.samplingRate === 1 ? 'high' : 'medium',
         method: 'singleton_value_frequency',
       };
     }
@@ -105,19 +100,19 @@ function estimateSingletonEquality(histogram, value) {
 
   if (histogram.samplingRate === 1) {
     return {
-        selectivity: 0,
-        source: 'histogram_singleton',
-        confidence: 'high',
-        method: 'value_not_present_in_complete_histogram',
+      selectivity: 0,
+      source: 'histogram_singleton',
+      confidence: 'high',
+      method: 'value_not_present_in_complete_histogram',
     };
-}
+  }
 
-return {
+  return {
     selectivity: null,
     source: 'histogram_singleton',
     confidence: 'low',
     method: 'value_not_present_in_sampled_histogram',
-};
+  };
 }
 
 function estimateEquiHeightEquality(histogram, value) {
@@ -135,11 +130,7 @@ function estimateEquiHeightEquality(histogram, value) {
     const cumulative = normalizeBucketFrequency(bucket[2]);
     const distinctValues = toFiniteNumber(bucket[3]);
 
-    if (
-      cumulative === null ||
-      distinctValues === null ||
-      distinctValues <= 0
-    ) {
+    if (cumulative === null || distinctValues === null || distinctValues <= 0) {
       continue;
     }
 
@@ -217,11 +208,15 @@ function estimateSingletonRange(histogram, operator, value) {
     }
 
     const matches =
-      operator === '>' ? comparison > 0 :
-      operator === '>=' ? comparison >= 0 :
-      operator === '<' ? comparison < 0 :
-      operator === '<=' ? comparison <= 0 :
-      false;
+      operator === '>'
+        ? comparison > 0
+        : operator === '>='
+          ? comparison >= 0
+          : operator === '<'
+            ? comparison < 0
+            : operator === '<='
+              ? comparison <= 0
+              : false;
 
     if (matches) {
       selectivity += frequency;
@@ -233,20 +228,19 @@ function estimateSingletonRange(histogram, operator, value) {
   return {
     selectivity: clamp(selectivity),
     source: 'histogram_singleton',
-    confidence: histogram.samplingRate === 1
-      ? 'high'
-      : 'medium',
+    confidence: histogram.samplingRate === 1 ? 'high' : 'medium',
     method: 'singleton_range_distribution',
   };
 }
 
 function getDistinctValueEstimate(statistics) {
   const estimates = (statistics?.indexCardinality ?? [])
-    .filter((item) =>
-      item.isApproximateDistinctValues === true &&
-      item.approximateDistinctValues !== null &&
-      item.approximateDistinctValues !== undefined &&
-      item.prefixLength === null
+    .filter(
+      (item) =>
+        item.isApproximateDistinctValues === true &&
+        item.approximateDistinctValues !== null &&
+        item.approximateDistinctValues !== undefined &&
+        item.prefixLength === null
     )
     .map((item) => ({
       value: toFiniteNumber(item.approximateDistinctValues),
@@ -328,8 +322,13 @@ export function estimateColumnSelectivity({
   let histogram = statistics.histogram ?? {};
   // MySQL encodes string bucket values as binary collation data. Do not
   // interpret a failed string comparison as an exact zero-frequency result.
-  if (histogram.buckets?.some(bucket => typeof bucket?.[0] === 'string' && bucket[0].startsWith('base64:'))) {
-    histogram = {nullValuesFraction:histogram.nullValuesFraction};
+  if (
+    histogram.buckets?.some(
+      (bucket) =>
+        typeof bucket?.[0] === 'string' && bucket[0].startsWith('base64:')
+    )
+  ) {
+    histogram = { nullValuesFraction: histogram.nullValuesFraction };
   }
   const rows = toFiniteNumber(
     estimatedTableRows ?? statistics.estimatedTableRows
@@ -339,9 +338,7 @@ export function estimateColumnSelectivity({
   const warnings = [];
 
   if (operator === 'IS NULL') {
-    const nullFraction = toFiniteNumber(
-      histogram.nullValuesFraction
-    );
+    const nullFraction = toFiniteNumber(histogram.nullValuesFraction);
 
     if (nullFraction !== null) {
       return buildResult({
@@ -382,9 +379,7 @@ export function estimateColumnSelectivity({
   }
 
   if (operator === 'IS NOT NULL') {
-    const nullFraction = toFiniteNumber(
-      histogram.nullValuesFraction
-    );
+    const nullFraction = toFiniteNumber(histogram.nullValuesFraction);
 
     if (nullFraction !== null) {
       return buildResult({
@@ -425,10 +420,7 @@ export function estimateColumnSelectivity({
   const isEquality = ['=', '=='].includes(operator);
   const isRange = ['>', '>=', '<', '<='].includes(operator);
 
-  if (
-    predicate.valueKnown === true &&
-    isEquality
-  ) {
+  if (predicate.valueKnown === true && isEquality) {
     const histogramEstimate = estimateHistogramEquality(
       histogram,
       predicate.value

@@ -1,6 +1,6 @@
 // Preserve picosecond counters as decimal strings until after subtraction.
 export async function readWorkload(connection, database) {
-  const read = async sql => {
+  const read = async (sql) => {
     const [rows] = await connection.execute({ sql, timeout: 7000 }, [database]);
     return rows;
   };
@@ -22,10 +22,18 @@ export async function readWorkload(connection, database) {
       WHERE OBJECT_SCHEMA=? AND INDEX_NAME IS NOT NULL
       ORDER BY OBJECT_NAME, INDEX_NAME LIMIT 1001`);
   } catch (error) {
-    if (!['ER_TABLEACCESS_DENIED_ERROR','ER_NO_SUCH_TABLE','ER_DBACCESS_DENIED_ERROR'].includes(error.code)) throw error;
+    if (
+      ![
+        'ER_TABLEACCESS_DENIED_ERROR',
+        'ER_NO_SUCH_TABLE',
+        'ER_DBACCESS_DENIED_ERROR',
+      ].includes(error.code)
+    )
+      throw error;
   }
   return {
-    queries: queries.slice(0,500), indexes: indexes?.slice(0,1000) ?? null,
+    queries: queries.slice(0, 500),
+    indexes: indexes?.slice(0, 1000) ?? null,
     truncated: queries.length > 500 || indexes?.length > 1000,
   };
 }

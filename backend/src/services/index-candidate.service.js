@@ -68,7 +68,12 @@ function getIndexColumnNames(index) {
     .map((part) => part.columnName);
 }
 
-function inspectIndexCoverage(table, candidateColumns, ordering, equalityCount) {
+function inspectIndexCoverage(
+  table,
+  candidateColumns,
+  ordering,
+  equalityCount
+) {
   const indexes = getVisibleBtreeIndexes(table);
 
   let fullCoverage = null;
@@ -81,7 +86,8 @@ function inspectIndexCoverage(table, candidateColumns, ordering, equalityCount) 
 
     // Trailing prefix parts do not invalidate full leading columns.
     const hasPrefixPart = (index.columns ?? []).some(
-      (part) => part.position <= candidateColumns.length && part.prefixLength != null
+      (part) =>
+        part.position <= candidateColumns.length && part.prefixLength != null
     );
 
     if (hasPrefixPart) continue;
@@ -97,13 +103,20 @@ function inspectIndexCoverage(table, candidateColumns, ordering, equalityCount) 
     if (new Set(directions).size > 1) continue;
 
     // Constant equality filters can be permuted without losing the left prefix.
-    const prefix = indexColumns.slice(0, equalityCount).map(c => c?.toLowerCase());
-    const equalitiesMatch = candidateColumns.slice(0,equalityCount).every(c => prefix.includes(c.toLowerCase()));
+    const prefix = indexColumns
+      .slice(0, equalityCount)
+      .map((c) => c?.toLowerCase());
+    const equalitiesMatch = candidateColumns
+      .slice(0, equalityCount)
+      .every((c) => prefix.includes(c.toLowerCase()));
 
-    const matchesCandidatePrefix = equalitiesMatch && candidateColumns.every(
-      (column, position) =>
-        position < equalityCount || indexColumns[position]?.toLowerCase() === column.toLowerCase()
-    );
+    const matchesCandidatePrefix =
+      equalitiesMatch &&
+      candidateColumns.every(
+        (column, position) =>
+          position < equalityCount ||
+          indexColumns[position]?.toLowerCase() === column.toLowerCase()
+      );
 
     if (
       matchesCandidatePrefix &&
@@ -302,8 +315,15 @@ export function generateIndexCandidates({
       estimatedRows
     );
 
-    const equalityCount = unique(getPredicateColumns(tableAnalysis,'equality').map(canonical)).length;
-    const coverage = inspectIndexCoverage(table, validColumns, ordering, equalityCount);
+    const equalityCount = unique(
+      getPredicateColumns(tableAnalysis, 'equality').map(canonical)
+    ).length;
+    const coverage = inspectIndexCoverage(
+      table,
+      validColumns,
+      ordering,
+      equalityCount
+    );
     const accesses = executionPlan?.tableAccesses ?? [];
     const tableAccess =
       accesses.find(
@@ -312,9 +332,12 @@ export function generateIndexCandidates({
       ) ?? null;
 
     const baseName = makeIndexName(table.object_name, validColumns);
-    const taken = new Set((table.metadata.indexes ?? []).map(i => i.indexName?.toLowerCase()));
+    const taken = new Set(
+      (table.metadata.indexes ?? []).map((i) => i.indexName?.toLowerCase())
+    );
     let indexName = baseName;
-    for (let n=2; taken.has(indexName.toLowerCase()); n++) indexName = baseName.slice(0,54)+'_'+n;
+    for (let n = 2; taken.has(indexName.toLowerCase()); n++)
+      indexName = baseName.slice(0, 54) + '_' + n;
 
     candidates.push({
       tableName: table.object_name,
