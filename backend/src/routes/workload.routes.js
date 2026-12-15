@@ -1,3 +1,5 @@
+import { optimizationReport } from '../services/optimization.service.js';
+import { recentSchemaSnapshots, findSchemaMetadataByConnectionId } from '../repositories/schema-metadata.repository.js';
 import { Router } from 'express';
 import { getProjectDatabaseConnection } from '../services/database-connection.service.js';
 import { findDatabaseConnectionCredentialsById } from '../repositories/database-connection.repository.js';
@@ -47,6 +49,16 @@ router.get('/workload', async (req,res) => {
   }
   const samples = await recentSamples(req.params.connectionId,Number(limit));
   res.json({success:true,data:buildWorkload(samples,fingerprint?.toLowerCase())});
+});
+
+router.get('/optimization', async (req,res) => {
+  const { connectionId } = req.params;
+  const [schema, snapshots, samples] = await Promise.all([
+    findSchemaMetadataByConnectionId(connectionId),
+    recentSchemaSnapshots(connectionId),
+    recentSamples(connectionId,10),
+  ]);
+  res.json({success:true,data:optimizationReport(schema,snapshots,samples)});
 });
 
 export default router;
