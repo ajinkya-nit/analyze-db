@@ -5,29 +5,17 @@ import * as projectRepository from '../repositories/project.repository.js';
 import * as connectionRepository from '../repositories/database-connection.repository.js';
 import * as schemaMetadataRepository from '../repositories/schema-metadata.repository.js';
 
-import {
-  analyzeAdvancedQuery,
-} from './advanced-query-intelligence.service.js';
+import { analyzeAdvancedQuery } from './advanced-query-intelligence.service.js';
 
-import {
-  decryptCredential,
-} from '../utils/credential-encryption.js';
+import { decryptCredential } from '../utils/credential-encryption.js';
 
-import {
-  generateIndexCandidates,
-} from './index-candidate.service.js';
+import { generateIndexCandidates } from './index-candidate.service.js';
 
-import {
-  scoreIndexCandidates,
-} from './index-scoring.service.js';
+import { scoreIndexCandidates } from './index-scoring.service.js';
 
-import {
-  explainSelectQuery,
-} from '../database/adapters/mysql-query-plan.adapter.js';
+import { explainSelectQuery } from '../database/adapters/mysql-query-plan.adapter.js';
 
-import {
-  analyzeQueryExecutionPlan,
-} from './query-plan-analysis.service.js';
+import { analyzeQueryExecutionPlan } from './query-plan-analysis.service.js';
 
 import ApiError from '../utils/ApiError.js';
 
@@ -42,20 +30,16 @@ export async function analyzeQueryPerformance(
   connectionId,
   sql
 ) {
-  const project = await projectRepository.findProjectById(
-    projectId,
-    userId
-  );
+  const project = await projectRepository.findProjectById(projectId, userId);
 
   if (!project) {
     throw new ApiError(404, 'Project not found.');
   }
 
-  const connection =
-    await connectionRepository.findDatabaseConnectionById(
-      connectionId,
-      projectId
-    );
+  const connection = await connectionRepository.findDatabaseConnectionById(
+    connectionId,
+    projectId
+  );
 
   if (!connection) {
     throw new ApiError(404, 'Database connection not found.');
@@ -75,10 +59,7 @@ export async function analyzeQueryPerformance(
     );
 
   if (!credential?.password_encrypted) {
-    throw new ApiError(
-      500,
-      'Saved database credentials are unavailable.'
-    );
+    throw new ApiError(500, 'Saved database credentials are unavailable.');
   }
 
   let stage = 'decrypt';
@@ -86,9 +67,7 @@ export async function analyzeQueryPerformance(
   let externalConnection;
 
   try {
-    password = decryptCredential(
-      credential.password_encrypted
-    );
+    password = decryptCredential(credential.password_encrypted);
 
     stage = 'connect';
     externalConnection = await openCustomerDatabase({
@@ -100,10 +79,7 @@ export async function analyzeQueryPerformance(
     });
 
     stage = 'explain';
-    const plan = await explainSelectQuery(
-      externalConnection,
-      sql
-    );
+    const plan = await explainSelectQuery(externalConnection, sql);
 
     stage = 'plan';
     const analysis = analyzeQueryExecutionPlan(plan);
@@ -115,31 +91,31 @@ export async function analyzeQueryPerformance(
       );
 
     stage = 'recommendations';
-    const advancedAnalysis = analyzeAdvancedQuery(
-      sql,
-      schemaMetadata
-    );
+    const advancedAnalysis = analyzeAdvancedQuery(sql, schemaMetadata);
 
     const indexCandidates = generateIndexCandidates({
-  advancedAnalysis,
-  schemaMetadata,
-  executionPlan: analysis,
-});
+      advancedAnalysis,
+      schemaMetadata,
+      executionPlan: analysis,
+    });
 
-const scoredIndexCandidates = scoreIndexCandidates(
-  indexCandidates
-);
+    const scoredIndexCandidates = scoreIndexCandidates(indexCandidates);
 
-const indexRecommendations = {
-  candidateCount: scoredIndexCandidates.length,
+    const indexRecommendations = {
+      candidateCount: scoredIndexCandidates.length,
 
-  recommendedCount: scoredIndexCandidates.filter(
-    (candidate) => candidate.isRecommendedForReview
-  ).length,
+      recommendedCount: scoredIndexCandidates.filter(
+        (candidate) => candidate.isRecommendedForReview
+      ).length,
 
-  candidates: scoredIndexCandidates,
-};
+      candidates: scoredIndexCandidates,
+    };
 
+    advancedAnalysis.recommendations = scoredIndexCandidates.filter(
+      (c) => c.isRecommendedForReview
+    );
+    advancedAnalysis.recommendationCount =
+      advancedAnalysis.recommendations.length;
     logger.info(
       {
         connectionId,
@@ -151,17 +127,17 @@ const indexRecommendations = {
     );
 
     return {
-  databaseEngine: 'mysql',
-  databaseName: connection.database_name,
-  analysisMethod: 'EXPLAIN FORMAT=JSON',
-  queryExecuted: false,
+      databaseEngine: 'mysql',
+      databaseName: connection.database_name,
+      analysisMethod: 'EXPLAIN FORMAT=JSON',
+      queryExecuted: false,
 
-  executionPlan: analysis,
+      executionPlan: analysis,
 
-  advancedIntelligence: advancedAnalysis,
+      advancedIntelligence: advancedAnalysis,
 
-  indexRecommendations,
-};
+      indexRecommendations,
+    };
   } catch (error) {
     logger.warn(
       {

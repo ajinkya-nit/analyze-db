@@ -1,7 +1,4 @@
-
-import {
-  estimateColumnSelectivity,
-} from './column-selectivity.service.js';
+import { estimateColumnSelectivity } from './column-selectivity.service.js';
 
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
@@ -12,30 +9,34 @@ function quoteIdentifier(value) {
 }
 
 function getSchemaObject(schemaMetadata, tableAnalysis) {
-  return schemaMetadata.find((item) =>
-    item.object_type === 'table' &&
-    item.object_name.toLowerCase() ===
-      tableAnalysis.tableName.toLowerCase() &&
-    (
-      !tableAnalysis.schemaName ||
-      item.schema_name.toLowerCase() ===
-        tableAnalysis.schemaName.toLowerCase()
-    )
-  ) ?? null;
+  return (
+    schemaMetadata.find(
+      (item) =>
+        item.object_type === 'table' &&
+        item.object_name.toLowerCase() ===
+          tableAnalysis.tableName.toLowerCase() &&
+        (!tableAnalysis.schemaName ||
+          item.schema_name.toLowerCase() ===
+            tableAnalysis.schemaName.toLowerCase())
+    ) ?? null
+  );
 }
 
 function getColumnMetadata(table, columnName) {
-  return (table.metadata?.columns ?? []).find(
-    (column) =>
-      column.columnName.toLowerCase() === columnName.toLowerCase()
-  ) ?? null;
+  return (
+    (table.metadata?.columns ?? []).find(
+      (column) => column.columnName.toLowerCase() === columnName.toLowerCase()
+    ) ?? null
+  );
 }
 
 function getColumnStatistics(table, columnName) {
-  return (table.metadata?.columnStatistics ?? []).find(
-    (statistics) =>
-      statistics.columnName.toLowerCase() === columnName.toLowerCase()
-  ) ?? null;
+  return (
+    (table.metadata?.columnStatistics ?? []).find(
+      (statistics) =>
+        statistics.columnName.toLowerCase() === columnName.toLowerCase()
+    ) ?? null
+  );
 }
 
 function getPredicateColumns(tableAnalysis, type) {
@@ -45,13 +46,11 @@ function getPredicateColumns(tableAnalysis, type) {
 }
 
 function getJoinColumns(tableAnalysis) {
-  return (tableAnalysis.joins ?? [])
-    .map((item) => item.columnName);
+  return (tableAnalysis.joins ?? []).map((item) => item.columnName);
 }
 
 function getOrderColumns(tableAnalysis) {
-  return (tableAnalysis.ordering ?? [])
-    .map((item) => item.columnName);
+  return (tableAnalysis.ordering ?? []).map((item) => item.columnName);
 }
 
 function getVisibleBtreeIndexes(table) {
@@ -66,11 +65,10 @@ function getIndexColumnNames(index) {
   return (index.columns ?? [])
     .slice()
     .sort((a, b) => Number(a.position) - Number(b.position))
-    .map((part) => part.columnName)
-    .filter(Boolean);
+    .map((part) => part.columnName);
 }
 
-function inspectIndexCoverage(table, candidateColumns) {
+function inspectIndexCoverage(table, candidateColumns, ordering) {
   const indexes = getVisibleBtreeIndexes(table);
 
   let fullCoverage = null;
@@ -83,11 +81,20 @@ function inspectIndexCoverage(table, candidateColumns) {
 
     // A prefix index is not treated as full coverage for this purpose.
     const hasPrefixPart = (index.columns ?? []).some(
-      (part) => part.prefixLength !== null &&
-        part.prefixLength !== undefined
+      (part) => part.prefixLength !== null && part.prefixLength !== undefined
     );
 
     if (hasPrefixPart) continue;
+
+    // A backward scan can reverse every ordering direction together.
+    const directions = ordering.map((item) => {
+      const position = candidateColumns.indexOf(item.columnName);
+      const part = index.columns.find(
+        (p) => Number(p.position) === position + 1
+      );
+      return (part?.sortDirection ?? 'ASC') === item.direction;
+    });
+    if (new Set(directions).size > 1) continue;
 
     const matchesCandidatePrefix = candidateColumns.every(
       (column, position) =>
@@ -104,7 +111,8 @@ function inspectIndexCoverage(table, candidateColumns) {
 
     const matchesExistingPrefix = indexColumns.every(
       (column, position) =>
-        candidateColumns[position]?.toLowerCase() === column.toLowerCase()
+        candidateColumns[position]?.toLowerCase() === column?.toLowerCase() &&
+        column != null
     );
 
     if (
@@ -136,10 +144,12 @@ function inspectIndexCoverage(table, candidateColumns) {
 }
 
 function getPredicateForColumn(tableAnalysis, columnName) {
-  return (tableAnalysis.predicates ?? []).find(
-    (predicate) =>
-      predicate.columnName.toLowerCase() === columnName.toLowerCase()
-  ) ?? null;
+  return (
+    (tableAnalysis.predicates ?? []).find(
+      (predicate) =>
+        predicate.columnName.toLowerCase() === columnName.toLowerCase()
+    ) ?? null
+  );
 }
 
 function buildCandidateColumnDetails(
@@ -149,10 +159,7 @@ function buildCandidateColumnDetails(
   estimatedRows
 ) {
   return columns.map((columnName) => {
-    const predicate = getPredicateForColumn(
-      tableAnalysis,
-      columnName
-    );
+    const predicate = getPredicateForColumn(tableAnalysis, columnName);
 
     const columnMetadata = getColumnMetadata(table, columnName);
     const columnStatistics = getColumnStatistics(table, columnName);
@@ -166,19 +173,19 @@ function buildCandidateColumnDetails(
         })
       : null;
 
-    const isJoinColumn = getJoinColumns(tableAnalysis)
-      .some((item) => item.toLowerCase() === columnName.toLowerCase());
+    const isJoinColumn = getJoinColumns(tableAnalysis).some(
+      (item) => item.toLowerCase() === columnName.toLowerCase()
+    );
 
-    const isOrderColumn = getOrderColumns(tableAnalysis)
-      .some((item) => item.toLowerCase() === columnName.toLowerCase());
+    const isOrderColumn = getOrderColumns(tableAnalysis).some(
+      (item) => item.toLowerCase() === columnName.toLowerCase()
+    );
 
     return {
       columnName,
-      predicateType: predicate?.type ?? (
-        isJoinColumn ? 'join' :
-        isOrderColumn ? 'ordering' :
-        'other'
-      ),
+      predicateType:
+        predicate?.type ??
+        (isJoinColumn ? 'join' : isOrderColumn ? 'ordering' : 'other'),
       operator: predicate?.operator ?? null,
       selectivity,
       isJoinColumn,
@@ -188,17 +195,11 @@ function buildCandidateColumnDetails(
 }
 
 function orderCandidateColumns(tableAnalysis) {
-  const equalityColumns = getPredicateColumns(
-    tableAnalysis,
-    'equality'
-  );
+  const equalityColumns = getPredicateColumns(tableAnalysis, 'equality');
 
   const joinColumns = getJoinColumns(tableAnalysis);
 
-  const rangeColumns = getPredicateColumns(
-    tableAnalysis,
-    'range'
-  );
+  const rangeColumns = getPredicateColumns(tableAnalysis, 'range');
 
   const orderColumns = getOrderColumns(tableAnalysis);
 
@@ -219,14 +220,14 @@ function makeIndexName(tableName, columns) {
   return `idx_adb_${safeTable}_${safeColumns}`.slice(0, 60);
 }
 
-function buildAdvisorySql(table, indexName, columns) {
+function buildAdvisorySql(table, indexName, columns, directions) {
   const databaseName = table.schema_name;
   const tableName = table.object_name;
 
   return (
     `CREATE INDEX ${quoteIdentifier(indexName)} ` +
     `ON ${quoteIdentifier(databaseName)}.${quoteIdentifier(tableName)} ` +
-    `(${columns.map(quoteIdentifier).join(', ')});`
+    `(${columns.map((c, i) => quoteIdentifier(c) + (directions[i] === 'DESC' ? ' DESC' : '')).join(', ')});`
   );
 }
 
@@ -261,27 +262,34 @@ export function generateIndexCandidates({
 
     if (candidateColumns.length === 0) continue;
 
-    const knownColumns = new Set(
-      (table.metadata?.columns ?? []).map(
-        (column) => column.columnName.toLowerCase()
+    const canonical = (name) => getColumnMetadata(table, name)?.columnName;
+    const validColumns = unique(candidateColumns.map(canonical));
+    if (!validColumns.length || validColumns.length > 16) continue;
+    if (
+      validColumns.some((name) =>
+        /text|blob|json|geometry/i.test(getColumnMetadata(table, name).dataType)
       )
+    )
+      continue;
+    const ordering = tableAnalysis.ordering
+      .map((item) => ({
+        ...item,
+        columnName: canonical(item.columnName),
+      }))
+      .filter(
+        (item) =>
+          !getPredicateColumns(tableAnalysis, 'equality')
+            .map(canonical)
+            .includes(item.columnName)
+      );
+    const directions = validColumns.map(
+      (c) => ordering.find((o) => o.columnName === c)?.direction ?? 'ASC'
     );
-
-    const validColumns = candidateColumns.filter(
-      (column) => knownColumns.has(column.toLowerCase())
-    );
-
-    if (validColumns.length === 0) continue;
-
-    const rawEstimatedRows =
-  table.metadata?.tableDetails?.estimatedRows;
-
-const estimatedRows =
-  rawEstimatedRows === null || rawEstimatedRows === undefined
-    ? null
-    : Number.isFinite(Number(rawEstimatedRows))
-      ? Number(rawEstimatedRows)
-      : null;
+    const rawRows = table.metadata?.tableDetails?.estimatedRows;
+    const estimatedRows =
+      rawRows != null && Number.isFinite(Number(rawRows))
+        ? Number(rawRows)
+        : null;
 
     const columnDetails = buildCandidateColumnDetails(
       table,
@@ -290,34 +298,38 @@ const estimatedRows =
       estimatedRows
     );
 
-    const coverage = inspectIndexCoverage(table, validColumns);
+    const coverage = inspectIndexCoverage(table, validColumns, ordering);
+    const accesses = executionPlan?.tableAccesses ?? [];
+    const tableAccess =
+      accesses.find(
+        (access) =>
+          access.tableName?.toLowerCase() === tableAnalysis.alias.toLowerCase()
+      ) ?? null;
 
-    const tableAccess = (
-  executionPlan?.tableAccesses ?? []
-).find((access) => {
-  const accessName = access.tableName.toLowerCase();
-
-  return (
-    accessName === table.object_name.toLowerCase() ||
-    accessName === tableAnalysis.alias?.toLowerCase()
-  );
-}) ?? null;
-
-    const indexName = makeIndexName(
-      table.object_name,
-      validColumns
-    );
+    const indexName = makeIndexName(table.object_name, validColumns);
 
     candidates.push({
       tableName: table.object_name,
       schemaName: table.schema_name,
       indexName,
       columns: validColumns,
+      directions,
+      orderingReason:
+        'Equality filters first, then join keys, ranges and remaining sort columns.',
+      sortMayRequireFilesort:
+        (ordering.length > 0 &&
+          !ordering.every(
+            (item, i) =>
+              validColumns[validColumns.length - ordering.length + i] ===
+              item.columnName
+          )) ||
+        (ordering.length > 0 &&
+          columnDetails.some(
+            (c) => c.predicateType === 'range' && !c.isOrderColumn
+          )),
       columnDetails,
       estimatedTableRows: estimatedRows,
-      existingIndexCount: (
-        table.metadata?.indexes ?? []
-      ).length,
+      existingIndexCount: (table.metadata?.indexes ?? []).length,
       existingIndexCoverage: coverage,
       optimizerEvidence: tableAccess
         ? {
@@ -331,7 +343,8 @@ const estimatedRows =
       suggestedSql: buildAdvisorySql(
         table,
         indexName,
-        validColumns
+        validColumns,
+        directions
       ),
       advisoryOnly: true,
     });
