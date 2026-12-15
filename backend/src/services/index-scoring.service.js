@@ -286,10 +286,10 @@ export function scoreIndexCandidate(candidate) {
       (evidence.estimatedRows != null && evidence.estimatedRows <= 1));
   const skippedKeys = evidence?.possibleKeys?.length && !evidence.chosenKey;
   const scan = evidence?.accessType === 'ALL';
-  const reliable = candidate.columnDetails.some(
+  const reliable = (candidate.columnDetails ?? []).some(
     (c) =>
       c.selectivity?.confidence === 'high' &&
-      c.selectivity.selectivity != null &&
+      c.selectivity.selectivity > 0 &&
       c.selectivity.selectivity <= 0.05
   );
   if (small) warnings.push('A scan can be cheaper on a small table.');
@@ -303,7 +303,8 @@ export function scoreIndexCandidate(candidate) {
       : scan && reliable && score >= 75 && !candidate.sortMayRequireFilesort
         ? 'high'
         : 'medium';
-  const review = !fullyCovered && !small && !efficient && score >= 50;
+  const review = Boolean(evidence) && !fullyCovered && !small && !efficient && score >= 50;
+  if (!evidence) warnings.push('No matching plan evidence. Advisory SQL withheld.');
 
   if (fullyCovered) {
     warnings.push('An existing index already covers this candidate.');

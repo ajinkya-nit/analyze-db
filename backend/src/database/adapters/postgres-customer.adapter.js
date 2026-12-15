@@ -45,7 +45,7 @@ export async function discoverPostgres(client) {
       FROM pg_catalog.pg_attribute WHERE attrelid=$1 AND attnum>0 AND NOT attisdropped ORDER BY attnum`,[row.oid]);
     const {rows:indexes} = await client.query(`
       SELECT i.relname AS "indexName", x.indisunique AS "isUnique", x.indisprimary AS "isPrimary",
-        x.indisvalid AS "isVisible",
+        x.indisvalid AS "isVisible", x.indnatts>x.indnkeyatts AS "hasIncludedColumns",
         CASE WHEN x.indpred IS NULL THEN upper(am.amname) ELSE 'PARTIAL' END AS "indexType",
         json_agg(json_build_object('position',k.pos,'columnName',a.attname,
           'expression',CASE WHEN k.num=0 THEN pg_get_indexdef(i.oid,k.pos::int,true) END,
@@ -56,7 +56,7 @@ export async function discoverPostgres(client) {
       CROSS JOIN LATERAL unnest(x.indkey) WITH ORDINALITY k(num,pos)
       LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid=x.indrelid AND a.attnum=k.num
       WHERE x.indrelid=$1 AND k.pos<=x.indnkeyatts
-      GROUP BY i.oid,i.relname,x.indisunique,x.indisprimary,x.indisvalid,am.amname,(x.indpred IS NULL)
+      GROUP BY i.oid,i.relname,x.indisunique,x.indisprimary,x.indisvalid,x.indnatts,x.indnkeyatts,am.amname,(x.indpred IS NULL)
       ORDER BY i.relname`,[row.oid]);
     const primaryKeys = indexes.find(i=>i.isPrimary)?.columns.map(({columnName,position})=>({columnName,position})) ?? [];
     for (const column of columns) column.isPrimaryKey = primaryKeys.some(k=>k.columnName===column.columnName);

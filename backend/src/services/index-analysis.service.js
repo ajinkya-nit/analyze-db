@@ -139,7 +139,7 @@ function analyzeTable(object) {
   const signatureGroups = new Map();
 
   for (const index of indexes) {
-    if (index.isPrimary === true) {
+    if (index.isPrimary === true || index.indexType === 'PARTIAL' || index.hasIncludedColumns) {
       continue;
     }
 
@@ -179,6 +179,7 @@ function analyzeTable(object) {
     if (
       candidate.isPrimary === true ||
       candidate.isUnique === true ||
+      candidate.hasIncludedColumns ||
       !canCompareAsBtree(candidate)
     ) {
       continue;
@@ -186,6 +187,7 @@ function analyzeTable(object) {
 
     const coveringIndexes = indexes.filter((other) => (
       other.indexName !== candidate.indexName &&
+      other.isVisible !== false &&
       canCompareAsBtree(other) &&
       isLeftPrefix(candidate, other)
     ));

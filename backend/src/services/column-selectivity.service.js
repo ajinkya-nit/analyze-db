@@ -325,7 +325,12 @@ export function estimateColumnSelectivity({
   }
 
   const statistics = columnStatistics ?? {};
-  const histogram = statistics.histogram ?? {};
+  let histogram = statistics.histogram ?? {};
+  // MySQL encodes string bucket values as binary collation data. Do not
+  // interpret a failed string comparison as an exact zero-frequency result.
+  if (histogram.buckets?.some(bucket => typeof bucket?.[0] === 'string' && bucket[0].startsWith('base64:'))) {
+    histogram = {nullValuesFraction:histogram.nullValuesFraction};
+  }
   const rows = toFiniteNumber(
     estimatedTableRows ?? statistics.estimatedTableRows
   );

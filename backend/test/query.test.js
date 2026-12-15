@@ -131,3 +131,25 @@ test('suppress DDL for small tables, efficient lookups and covered indexes', () 
     'low'
   );
 });
+
+test('existing equality prefixes may be reordered and followed by an unrelated prefix part', () => {
+  const tables = structuredClone(metadata);
+  tables[0].metadata.indexes = [{indexName:'covered',indexType:'BTREE',columns:[
+    {position:1,columnName:'id'},{position:2,columnName:'status'},
+    {position:3,columnName:'created_at',prefixLength:5}
+  ]}];
+  const advancedAnalysis = analyzeAdvancedQuery('SELECT * FROM orders WHERE status=1 AND id=2', tables);
+  const [candidate] = generateIndexCandidates({advancedAnalysis,schemaMetadata:tables});
+  assert.equal(candidate.existingIndexCoverage.status,'fully_covered');
+});
+
+test('encoded histograms and missing plans do not produce confident DDL', () => {
+  const tables = structuredClone(metadata);
+  tables[0].metadata.columnStatistics = [{columnName:'status', histogram:{
+    status:'available', histogramType:'singleton', samplingRate:1, buckets:[['base64:type254:QQ==',1]]
+  }}];
+  const advancedAnalysis = analyzeAdvancedQuery("SELECT * FROM orders WHERE status='A'", tables);
+  const [candidate] = scoreIndexCandidates(generateIndexCandidates({advancedAnalysis,schemaMetadata:tables}));
+  assert.equal(candidate.columnDetails[0].selectivity.selectivity,null);
+  assert.equal(candidate.suggestedSql,null);
+});

@@ -68,7 +68,7 @@ function getIndexColumnNames(index) {
     .map((part) => part.columnName);
 }
 
-function inspectIndexCoverage(table, candidateColumns, ordering) {
+function inspectIndexCoverage(table, candidateColumns, ordering, equalityCount) {
   const indexes = getVisibleBtreeIndexes(table);
 
   let fullCoverage = null;
@@ -79,9 +79,9 @@ function inspectIndexCoverage(table, candidateColumns, ordering) {
 
     if (indexColumns.length === 0) continue;
 
-    // A prefix index is not treated as full coverage for this purpose.
+    // Trailing prefix parts do not invalidate full leading columns.
     const hasPrefixPart = (index.columns ?? []).some(
-      (part) => part.prefixLength !== null && part.prefixLength !== undefined
+      (part) => part.position <= candidateColumns.length && part.prefixLength != null
     );
 
     if (hasPrefixPart) continue;
@@ -96,9 +96,13 @@ function inspectIndexCoverage(table, candidateColumns, ordering) {
     });
     if (new Set(directions).size > 1) continue;
 
-    const matchesCandidatePrefix = candidateColumns.every(
+    // Constant equality filters can be permuted without losing the left prefix.
+    const prefix = indexColumns.slice(0, equalityCount).map(c => c?.toLowerCase());
+    const equalitiesMatch = candidateColumns.slice(0,equalityCount).every(c => prefix.includes(c.toLowerCase()));
+
+    const matchesCandidatePrefix = equalitiesMatch && candidateColumns.every(
       (column, position) =>
-        indexColumns[position]?.toLowerCase() === column.toLowerCase()
+        position < equalityCount || indexColumns[position]?.toLowerCase() === column.toLowerCase()
     );
 
     if (
@@ -298,7 +302,8 @@ export function generateIndexCandidates({
       estimatedRows
     );
 
-    const coverage = inspectIndexCoverage(table, validColumns, ordering);
+    const equalityCount = unique(getPredicateColumns(tableAnalysis,'equality').map(canonical)).length;
+    const coverage = inspectIndexCoverage(table, validColumns, ordering, equalityCount);
     const accesses = executionPlan?.tableAccesses ?? [];
     const tableAccess =
       accesses.find(
@@ -306,7 +311,10 @@ export function generateIndexCandidates({
           access.tableName?.toLowerCase() === tableAnalysis.alias.toLowerCase()
       ) ?? null;
 
-    const indexName = makeIndexName(table.object_name, validColumns);
+    const baseName = makeIndexName(table.object_name, validColumns);
+    const taken = new Set((table.metadata.indexes ?? []).map(i => i.indexName?.toLowerCase()));
+    let indexName = baseName;
+    for (let n=2; taken.has(indexName.toLowerCase()); n++) indexName = baseName.slice(0,54)+'_'+n;
 
     candidates.push({
       tableName: table.object_name,
