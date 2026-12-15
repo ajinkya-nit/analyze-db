@@ -12,14 +12,12 @@ const postgresPool = new Pool({
   password: env.postgres.password,
   database: env.postgres.database,
 
-  //encrypted TLS and validate the server certificate
-    ssl: {
-    ca: readFileSync(
-        new URL('../../certs/prod-ca-2021.crt', import.meta.url),
-        'utf8'
-    ),
+  ssl: process.env.PGSSLMODE === 'disable' ? false : {
+    ca: process.env.PGSSLROOTCERT
+      ? readFileSync(process.env.PGSSLROOTCERT, 'utf8')
+      : readFileSync(new URL('../../certs/prod-ca-2021.crt', import.meta.url), 'utf8'),
     rejectUnauthorized: true,
-    },
+  },
 
   max: 10,
   idleTimeoutMillis: 30000,

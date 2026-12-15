@@ -1,6 +1,6 @@
 import app from './app.js';
 import { env } from './config/env.js';
-import { closeDatabaseConnection } from './database/connection.js';
+import { closePostgresConnection } from './database/postgres.connection.js';
 
 const PORT = env.port;
 
@@ -18,7 +18,7 @@ async function shutdown(signal) {
     }
 
     try {
-      await closeDatabaseConnection();
+      await closePostgresConnection();
       console.log('Database connection pool closed.');
     } catch (dbError) {
       console.error('Error closing database pool:', dbError);
