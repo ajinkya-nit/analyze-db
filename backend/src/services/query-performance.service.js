@@ -1,4 +1,4 @@
-import mysql from 'mysql2/promise';
+import { openCustomerDatabase } from '../database/customer-mysql.js';
 
 import * as projectRepository from '../repositories/project.repository.js';
 
@@ -81,6 +81,7 @@ export async function analyzeQueryPerformance(
     );
   }
 
+  let stage = 'decrypt';
   let password;
   let externalConnection;
 
@@ -89,29 +90,31 @@ export async function analyzeQueryPerformance(
       credential.password_encrypted
     );
 
-    externalConnection = await mysql.createConnection({
+    stage = 'connect';
+    externalConnection = await openCustomerDatabase({
       host: connection.host,
       port: Number(connection.port),
       user: connection.username,
       password,
       database: connection.database_name,
-      connectTimeout: 5_000,
-      multipleStatements: false,
-      charset: 'utf8mb4',
     });
 
+    stage = 'explain';
     const plan = await explainSelectQuery(
       externalConnection,
       sql
     );
 
+    stage = 'plan';
     const analysis = analyzeQueryExecutionPlan(plan);
 
+    stage = 'metadata';
     const schemaMetadata =
       await schemaMetadataRepository.findSchemaMetadataByConnectionId(
         connectionId
       );
 
+    stage = 'recommendations';
     const advancedAnalysis = analyzeAdvancedQuery(
       sql,
       schemaMetadata
@@ -163,6 +166,8 @@ const indexRecommendations = {
     logger.warn(
       {
         connectionId,
+        stage,
+        errorName: error.name,
         errorCode: error.code || 'UNKNOWN',
         requestOperation: 'query_performance_analysis',
       },
@@ -187,6 +192,7 @@ const indexRecommendations = {
     }
 
     if (
+      error.code === 'ECONNRESET' ||
       error.code === 'ETIMEDOUT' ||
       error.code === 'PROTOCOL_SEQUENCE_TIMEOUT' ||
       error.code === 'PROTOCOL_CONNECTION_LOST'

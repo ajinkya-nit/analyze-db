@@ -1,5 +1,5 @@
 
-import mysql from 'mysql2/promise';
+import { openCustomerDatabase } from '../database/customer-mysql.js';
 
 import {
   decryptCredential,
@@ -79,14 +79,12 @@ export async function discoverAndSaveSchema(
   try {
     password = decryptCredential(credential.password_encrypted);
 
-    externalConnection = await mysql.createConnection({
+    externalConnection = await openCustomerDatabase({
       host: connection.host,
       port: Number(connection.port),
       user: connection.username,
       password,
       database: connection.database_name,
-      connectTimeout: 5000,
-      multipleStatements: false,
     });
 
     const schemaObjects = await discoverSchemaObjects(

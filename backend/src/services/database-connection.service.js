@@ -7,7 +7,7 @@ import * as projectRepository from '../repositories/project.repository.js';
 
 import * as connectionRepository from '../repositories/database-connection.repository.js';
 
-import mysql from 'mysql2/promise';
+import { openCustomerDatabase } from '../database/customer-mysql.js';
 import ApiError from '../utils/ApiError.js';
 import logger from '../config/logger.js';
 
@@ -15,14 +15,12 @@ export async function verifyDatabaseConnection(config) {
   let connection;
 
   try {
-    connection = await mysql.createConnection({
+    connection = await openCustomerDatabase({
       host: config.host.trim(),
       port: Number(config.port),
       user: config.username.trim(),
       password: config.password,
       database: config.database.trim(),
-      connectTimeout: 5000,
-      multipleStatements: false,
     });
 
     await connection.query('SELECT 1 AS connected');
@@ -41,6 +39,7 @@ export async function verifyDatabaseConnection(config) {
       'Customer database connection failed'
     );
 
+    if (error instanceof ApiError) throw error;
     if (error.code === 'ER_ACCESS_DENIED_ERROR') {
       throw new ApiError(
         422,
