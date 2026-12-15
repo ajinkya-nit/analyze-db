@@ -20,7 +20,7 @@ if (ENCRYPTION_KEY.length !== 32) {
   throw new Error('Invalid database credential encryption key.');
 }
 
-export function encryptCredential(plaintext) {
+export function encryptCredential(plaintext, key = ENCRYPTION_KEY) {
   if (typeof plaintext !== 'string') {
     throw new TypeError('Credential must be a string.');
   }
@@ -29,7 +29,7 @@ export function encryptCredential(plaintext) {
 
   const cipher = createCipheriv(
     ALGORITHM,
-    ENCRYPTION_KEY,
+    key,
     iv
   );
 
@@ -49,7 +49,7 @@ export function encryptCredential(plaintext) {
   ].join(':');
 }
 
-export function decryptCredential(encryptedCredential) {
+export function decryptCredential(encryptedCredential, key = ENCRYPTION_KEY) {
   if (typeof encryptedCredential !== 'string') {
     throw new TypeError('Encrypted credential must be a string.');
   }
@@ -79,7 +79,7 @@ export function decryptCredential(encryptedCredential) {
 
   const decipher = createDecipheriv(
     ALGORITHM,
-    ENCRYPTION_KEY,
+    key,
     iv
   );
 

@@ -10,6 +10,25 @@ test('authenticated MySQL discovery, EXPLAIN and workload reporting', {timeout:6
   assert.ok(process.env.TEST_MYSQL_PASSWORD);
   const {default:app} = await import('../src/app.js');
   const {default:pool} = await import('../src/database/postgres.connection.js');
+  const {rotateCredentials} = await import('../src/database/rotate-credentials.js');
+  const {encryptCredential,decryptCredential} = await import('../src/utils/credential-encryption.js');
+  const db = await pool.connect();
+  try {
+    await db.query('CREATE TEMP TABLE database_connections(id int,password_encrypted text,updated_at timestamptz)');
+    const next = randomUUID().replaceAll('-','').repeat(2);
+    const encrypted = encryptCredential('fixture');
+    await db.query("INSERT INTO database_connections VALUES(1,$1),(2,'invalid')",[encrypted]);
+    const read = async () => (await db.query('SELECT password_encrypted FROM database_connections WHERE id=1')).rows[0].password_encrypted;
+    await assert.rejects(rotateCredentials(db,next,true));
+    assert.equal(await read(),encrypted);
+    await db.query('DELETE FROM database_connections WHERE id=2');
+    assert.equal(await rotateCredentials(db,next),1);
+    assert.equal(await read(),encrypted);
+    assert.equal(await rotateCredentials(db,next,true),1);
+    assert.equal(decryptCredential(await read(),Buffer.from(next,'hex')),'fixture');
+  } finally {
+    db.release(true);
+  }
   const server = app.listen(53895,'127.0.0.1');
   t.after(async () => {
     server.close();
