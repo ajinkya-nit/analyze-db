@@ -17,7 +17,7 @@ export async function readWorkload(connection, database) {
   try {
     indexes = await read(`
       SELECT OBJECT_NAME AS tableName, INDEX_NAME AS indexName,
-        CAST(COUNT_READ AS CHAR) AS reads
+        CAST(COUNT_READ AS CHAR) AS 'reads'
       FROM performance_schema.table_io_waits_summary_by_index_usage
       WHERE OBJECT_SCHEMA=? AND INDEX_NAME IS NOT NULL
       ORDER BY OBJECT_NAME, INDEX_NAME LIMIT 1001`);
