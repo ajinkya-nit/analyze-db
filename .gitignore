@@ -11,3 +11,6 @@ build/
 .vscode/
 .idea/
 .DS_Store
+
+cookies.txt
+query-test.json
