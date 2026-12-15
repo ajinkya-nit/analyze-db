@@ -1,3 +1,4 @@
+import { openPostgresCustomer, discoverPostgres } from '../database/adapters/postgres-customer.adapter.js';
 
 import { openCustomerDatabase } from '../database/customer-mysql.js';
 
@@ -53,12 +54,7 @@ export async function discoverAndSaveSchema(
     throw new ApiError(404, 'Database connection not found.');
   }
 
-  if (connection.engine !== 'mysql') {
-    throw new ApiError(
-      400,
-      'Schema discovery for this database engine is not supported yet.'
-    );
-  }
+  const postgres = connection.engine === 'postgresql';
 
   const credential =
     await connectionRepository.findDatabaseConnectionCredentialsById(
@@ -79,13 +75,21 @@ export async function discoverAndSaveSchema(
   try {
     password = decryptCredential(credential.password_encrypted);
 
-    externalConnection = await openCustomerDatabase({
+    externalConnection = await (postgres ? openPostgresCustomer : openCustomerDatabase)({
       host: connection.host,
       port: Number(connection.port),
       user: connection.username,
       password,
       database: connection.database_name,
     });
+
+    if (postgres) {
+      const objects = await discoverPostgres(externalConnection);
+      const snapshot = await schemaMetadataRepository.saveSchemaSnapshotAndReplaceMetadata(connectionId,objects);
+      return {connectionId,databaseName:connection.database_name,snapshotId:snapshot.id,
+        snapshotNumber:Number(snapshot.snapshot_number),objectCount:objects.length,
+        objects:objects.map(item=>({schemaName:item.schema_name,objectName:item.object_name,objectType:item.object_type}))};
+    }
 
     const schemaObjects = await discoverSchemaObjects(
       externalConnection,

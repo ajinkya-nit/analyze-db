@@ -76,6 +76,16 @@ test('authenticated MySQL discovery, EXPLAIN and workload reporting', {timeout:6
   const health = await request(url+'/optimization');
   assert.equal(health.tableGrowth[0].estimatedRowChange,0);
   assert.equal(health.sampleCount,2);
+  const pg = await request(root,{name:'Postgres fixture',engine:'postgresql',
+    host:'127.0.0.1',port:Number(process.env.PGPORT),database:'adb_customer',
+    username:process.env.PGUSER,password:process.env.PGPASSWORD},201);
+  const pgUrl = root+'/'+pg.id;
+  await request(pgUrl+'/test',{});
+  const discovery = await request(pgUrl+'/schema/discover',{});
+  assert.equal(discovery.objectCount,3);
+  const plan = await request(pgUrl+'/query-performance/analyze',{sql:'SELECT * FROM child WHERE parent_id=1'});
+  assert.equal(plan.executionPlan.tableAccesses[0].tableName,'child');
+  await request(pgUrl+'/workload/collect',{},400);
   await register();
   await request(url+'/optimization',undefined,404);
   await request(url+'/workload/collect',{},404);

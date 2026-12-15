@@ -20,6 +20,10 @@ export function validateDatabaseConnection(req) {
     return ['Request body must be a JSON object'];
   }
 
+  if (body.engine !== undefined && !['mysql','postgresql'].includes(body.engine)) {
+    errors.push('Engine must be mysql or postgresql.');
+  }
+
   // Host
   if (!isNonEmptyString(body.host)) {
     errors.push('Host is required and must be a non-empty string');
