@@ -1,0 +1,8 @@
+*
+!package.json
+!package-lock.json
+!src/
+!src/**
+!certs/
+!certs/*.crt
+src/test-commands.md

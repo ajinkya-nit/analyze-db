@@ -10,6 +10,7 @@ test('authenticated MySQL discovery, EXPLAIN and workload reporting', {timeout:6
   assert.ok(process.env.TEST_MYSQL_PASSWORD);
   const {default:app} = await import('../src/app.js');
   const {default:pool} = await import('../src/database/postgres.connection.js');
+  t.after(async () => { await pool.end(); });
   const {rotateCredentials} = await import('../src/database/rotate-credentials.js');
   const {encryptCredential,decryptCredential} = await import('../src/utils/credential-encryption.js');
   const db = await pool.connect();
@@ -32,7 +33,6 @@ test('authenticated MySQL discovery, EXPLAIN and workload reporting', {timeout:6
   const server = app.listen(53895,'127.0.0.1');
   t.after(async () => {
     server.close();
-    await pool.end();
   });
   await once(server,'listening');
   const base = 'http://127.0.0.1:53895/api';
