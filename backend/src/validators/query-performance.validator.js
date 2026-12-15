@@ -1,3 +1,4 @@
+import { parseSelect } from '../services/mysql-select.js';
 const MAX_QUERY_LENGTH = 20_000;
 
 const FORBIDDEN_KEYWORDS = new Set([
@@ -161,5 +162,13 @@ export function validateQueryPerformanceRequest(req) {
     errors.push('Locking reads are not allowed.');
   }
 
+  if (maskedSql.includes('@')) errors.push('SQL variables are not supported.');
+  if (!errors.length) {
+    try {
+      parseSelect(sql);
+    } catch {
+      errors.push('Expected one supported MySQL SELECT statement.');
+    }
+  }
   return errors;
 }
