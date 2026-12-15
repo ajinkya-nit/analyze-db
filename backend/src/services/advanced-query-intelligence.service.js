@@ -1,204 +1,46 @@
-function normalizeIdentifier(value) {
-  return value?.replace(/^[`"]|[`"]$/g, '') ?? null;
-}
-
-function escapeIdentifier(value) {
-  return `\`${String(value).replace(/`/g, '``')}\``;
-}
-
-function normalizeSql(sql) {
-  return sql
-    .replace(/'(?:''|\\.|[^'])*'/g, '?')
-    .replace(/"(?:\\.|[^"])*"/g, '?')
-    .replace(/\b\d+(?:\.\d+)?\b/g, '?')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-}
+import { parseSelect, fingerprint, extractStructure } from './mysql-select.js';
 
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
-function parseTableReferences(sql) {
-  const references = [];
-
-  const pattern =
-    /\b(?:FROM|JOIN)\s+(`?[a-zA-Z_][\w$]*`?)(?:\s*\.\s*(`?[a-zA-Z_][\w$]*`?))?(?:\s+(?:AS\s+)?(`?[a-zA-Z_][\w$]*`?))?/gi;
-
-  const reservedAliases = new Set([
-    'WHERE', 'JOIN', 'LEFT', 'RIGHT', 'INNER',
-    'OUTER', 'CROSS', 'ON', 'GROUP', 'ORDER',
-    'LIMIT', 'HAVING', 'UNION', 'FULL',
-  ]);
-
-  let match;
-
-  while ((match = pattern.exec(sql)) !== null) {
-    const schemaName = match[2]
-      ? normalizeIdentifier(match[1])
-      : null;
-
-    const tableName = normalizeIdentifier(
-      match[2] ?? match[1]
-    );
-
-    let alias = normalizeIdentifier(match[3]);
-
-    if (alias && reservedAliases.has(alias.toUpperCase())) {
-      alias = null;
-    }
-
-    references.push({
-      schemaName,
-      tableName,
-      alias: alias ?? tableName,
-    });
-  }
-
-  return references;
-}
-
-function extractJoinColumns(sql) {
-  const results = [];
-
-  const pattern =
-    /\bON\s+([a-zA-Z_][\w$]*)\s*\.\s*`?([a-zA-Z_][\w$]*)`?\s*=\s*([a-zA-Z_][\w$]*)\s*\.\s*`?([a-zA-Z_][\w$]*)`?/gi;
-
-  let match;
-
-  while ((match = pattern.exec(sql)) !== null) {
-    results.push({
-      alias: match[1],
-      columnName: match[2],
-      type: 'join',
-    });
-
-    results.push({
-      alias: match[3],
-      columnName: match[4],
-      type: 'join',
-    });
-  }
-
-  return results;
-}
-
-function extractColumnReferences(expression) {
-  const columns = [];
-  const pattern =
-    /(?:\b([a-zA-Z_][\w$]*)\s*\.\s*)?`?([a-zA-Z_][\w$]*)`?\s*(?:=|<>|!=|>=|<=|>|<|\bLIKE\b|\bIN\b|\bIS\b)/gi;
-
-  let match;
-
-  while ((match = pattern.exec(expression)) !== null) {
-    columns.push({
-      alias: match[1] ?? null,
-      columnName: match[2],
-    });
-  }
-
-  return columns;
-}
-
-function extractOrderByColumns(sql) {
-  const match = sql.match(
-    /\bORDER\s+BY\s+([\s\S]*?)(?=\bLIMIT\b|\bHAVING\b|\bUNION\b|$)/i
-  );
-
-  if (!match) {
-    return [];
-  }
-
-  return match[1]
-    .split(',')
-    .map((part) => {
-      const columnMatch = part.trim().match(
-        /^(?:([a-zA-Z_][\w$]*)\s*\.\s*)?`?([a-zA-Z_][\w$]*)`?(?:\s+(ASC|DESC))?$/i
-      );
-
-      if (!columnMatch) {
-        return null;
-      }
-
-      return {
-        alias: columnMatch[1] ?? null,
-        columnName: columnMatch[2],
-        direction: (columnMatch[3] ?? 'ASC').toUpperCase(),
-      };
-    })
-    .filter(Boolean);
-}
-
-function extractPredicates(sql) {
-  const predicates = [];
-
-  const pattern =
-    /(?:\bWHERE\b|\bON\b|\bAND\b|\bOR\b)\s+((?:`?[a-zA-Z_][\w$]*`?\s*\.\s*)?`?[a-zA-Z_][\w$]*`?)\s*(=|<>|!=|>=|<=|>|<|\bLIKE\b|\bIN\b|\bIS\s+NULL\b|\bIS\s+NOT\s+NULL\b)/gi;
-
-  let match;
-
-  while ((match = pattern.exec(sql)) !== null) {
-    const identifier = match[1].trim();
-
-    const parts = identifier.split('.').map(normalizeIdentifier);
-
-    predicates.push({
-      alias: parts.length > 1 ? parts[0] : null,
-      columnName: parts.at(-1),
-      operator: match[2].toUpperCase().replace(/\s+/g, ' '),
-    });
-  }
-
-  return predicates;
-}
-
-function getExistingIndexPrefixes(indexes) {
-  return (indexes ?? []).map((index) =>
-    (index.columns ?? [])
-      .slice()
-      .sort((a, b) => a.position - b.position)
-      .map((part) => part.columnName)
-      .filter(Boolean)
-  );
-}
-
-function hasExistingIndex(indexes, candidateColumns) {
-  const existingPrefixes = getExistingIndexPrefixes(indexes);
-
-  return existingPrefixes.some((existing) =>
-    existing.length >= candidateColumns.length &&
-    candidateColumns.every(
-      (column, position) => existing[position] === column
-    )
-  );
-}
-
 function getPredicateType(operator) {
-  if (['=', 'IS NULL', 'IS NOT NULL'].includes(operator)) {
+  if (['=', 'IS NULL'].includes(operator)) {
     return 'equality';
   }
 
-  if (['>', '<', '>=', '<=', 'LIKE', 'IN'].includes(operator)) {
+  if (['>', '<', '>=', '<=', 'LIKE', 'IN', 'IS NOT NULL'].includes(operator)) {
     return 'range';
   }
 
   return 'other';
 }
 
-function buildTableAnalysis(reference, metadata, allPredicates, orderColumns, joinColumns) {
-  const table = metadata.find((item) =>
-    item.object_name.toLowerCase() === reference.tableName.toLowerCase() &&
-    (!reference.schemaName ||
-      item.schema_name.toLowerCase() === reference.schemaName.toLowerCase())
+function buildTableAnalysis(
+  reference,
+  metadata,
+  allPredicates,
+  orderColumns,
+  joinColumns
+) {
+  const table = metadata.find(
+    (item) =>
+      item.object_name.toLowerCase() === reference.tableName.toLowerCase() &&
+      (!reference.schemaName ||
+        item.schema_name.toLowerCase() === reference.schemaName.toLowerCase())
   );
 
   if (!table) {
     return {
       tableName: reference.tableName,
+      schemaName: reference.schemaName,
       alias: reference.alias,
       schemaFound: false,
       predicates: [],
+      joins: [],
+      ordering: [],
+      columnsReferenced: [],
+      existingIndexCount: 0,
       recommendations: [],
     };
   }
@@ -217,9 +59,8 @@ function buildTableAnalysis(reference, metadata, allPredicates, orderColumns, jo
       : reference.alias.toLowerCase() === reference.tableName.toLowerCase()
   );
   const joins = joinColumns.filter(
-  (column) =>
-    column.alias.toLowerCase() === reference.alias.toLowerCase()
-);
+    (column) => column.alias.toLowerCase() === reference.alias.toLowerCase()
+  );
 
   const knownColumns = new Set(
     tableColumns.map((column) => column.columnName.toLowerCase())
@@ -233,74 +74,34 @@ function buildTableAnalysis(reference, metadata, allPredicates, orderColumns, jo
     knownColumns.has(column.columnName.toLowerCase())
   );
 
-  const equalityColumns = unique(
-    validPredicates
-      .filter((predicate) =>
-        getPredicateType(predicate.operator) === 'equality'
-      )
-      .map((predicate) => predicate.columnName)
-  );
-
-  const rangeColumns = unique(
-    validPredicates
-      .filter((predicate) =>
-        getPredicateType(predicate.operator) === 'range'
-      )
-      .map((predicate) => predicate.columnName)
-  );
-
-  const orderByColumns = unique(
-    validOrders.map((column) => column.columnName)
-  );
   const validJoins = joins.filter((column) =>
-  knownColumns.has(column.columnName.toLowerCase())
-);
-  const candidateColumns = unique([
-    ...equalityColumns,
-    ...validJoins.map((column) => column.columnName),
-    ...rangeColumns,
-    ...orderByColumns,
-  ]);
-
+    knownColumns.has(column.columnName.toLowerCase())
+  );
   const indexes = table.metadata?.indexes ?? [];
   const recommendations = [];
-
-  if (
-    candidateColumns.length > 0 &&
-    !hasExistingIndex(indexes, candidateColumns)
-  ) {
-    const indexName = `idx_adb_${reference.tableName}_${candidateColumns.join('_')}`
-      .slice(0, 60);
-
-    recommendations.push({
-      type: 'composite_index_candidate',
-      severity: 'info',
-      tableName: reference.tableName,
-      columns: candidateColumns,
-      reason:
-        'These columns appear in query predicates or ordering and may benefit from a composite index.',
-      existingIndexFound: false,
-      suggestedSql:
-        `CREATE INDEX ${escapeIdentifier(indexName)} ON ${escapeIdentifier(reference.tableName)} (${candidateColumns.map(escapeIdentifier).join(', ')});`,
-      advisoryOnly: true,
-    });
-  }
-
   return {
     tableName: reference.tableName,
+    schemaName: table.schema_name,
     alias: reference.alias,
     schemaFound: true,
 
     columnsReferenced: unique([
-  ...validPredicates.map((item) => item.columnName),
-  ...validOrders.map((item) => item.columnName),
-  ...validJoins.map((item) => item.columnName),
-]),
+      ...validPredicates.map((item) => item.columnName),
+      ...validOrders.map((item) => item.columnName),
+      ...validJoins.map((item) => item.columnName),
+    ]),
 
     predicates: validPredicates.map((predicate) => ({
       columnName: predicate.columnName,
       operator: predicate.operator,
+      value: predicate.value,
+      valueKnown: predicate.valueKnown === true,
       type: getPredicateType(predicate.operator),
+    })),
+
+    joins: validJoins.map((column) => ({
+      columnName: column.columnName,
+      type: 'join',
     })),
 
     ordering: validOrders,
@@ -311,7 +112,7 @@ function buildTableAnalysis(reference, metadata, allPredicates, orderColumns, jo
 
 /**
  * Analyze SQL structure against discovered MySQL schema metadata.
- * This is a heuristic analyzer, not a complete SQL parser.
+ * Index inference is limited to supported expressions.
  */
 export function analyzeAdvancedQuery(sql, schemaMetadata) {
   if (typeof sql !== 'string' || !sql.trim()) {
@@ -322,28 +123,28 @@ export function analyzeAdvancedQuery(sql, schemaMetadata) {
     throw new TypeError('Schema metadata must be an array.');
   }
 
-  const normalizedSql = normalizeSql(sql);
-  const references = parseTableReferences(sql);
-  const predicates = extractPredicates(sql);
-  const joinColumns = extractJoinColumns(sql);
-  const orderColumns = extractOrderByColumns(sql);
-
+  const ast = parseSelect(sql);
+  const normalizedSql = fingerprint(ast);
+  const {
+    references,
+    predicates,
+    joinColumns,
+    orderColumns,
+    complex,
+    hasLeadingWildcardLike,
+    hasOrConditions,
+    hasFunctionsOnPredicates,
+  } = extractStructure(ast, schemaMetadata);
   const findings = [];
   const recommendations = [];
-
-  const hasSelectStar = /\bSELECT\s+(?:[a-zA-Z_]\w*\s*\.\s*)?\*/i.test(sql);
-
-  const hasLeadingWildcardLike =
-    /\bLIKE\s*(['"])\s*%/i.test(sql);
-
-  const hasOrConditions = /\bOR\b/i.test(sql);
-
-  const hasFunctionsOnPredicates =
-    /\b(?:LOWER|UPPER|DATE|YEAR|MONTH|CAST|COALESCE|IFNULL)\s*\(/i.test(sql);
-
-  const joinCount = (
-    sql.match(/\bJOIN\b/gi) ?? []
-  ).length;
+  const hasSelectStar = ast.columns.some((item) => item.expr?.column === '*');
+  const joinCount = ast.from?.filter((t) => t.join).length ?? 0;
+  if (complex)
+    findings.push({
+      type: 'complex_query',
+      severity: 'info',
+      message: 'Index inference skipped for derived tables, unions or CTEs.',
+    });
 
   if (hasSelectStar) {
     findings.push({
@@ -396,14 +197,14 @@ export function analyzeAdvancedQuery(sql, schemaMetadata) {
   }
 
   const tableAnalyses = references.map((reference) =>
-  buildTableAnalysis(
-    reference,
-    schemaMetadata,
-    predicates,
-    orderColumns,
-    joinColumns
-  )
-);
+    buildTableAnalysis(
+      reference,
+      schemaMetadata,
+      predicates,
+      orderColumns,
+      joinColumns
+    )
+  );
 
   for (const table of tableAnalyses) {
     recommendations.push(...table.recommendations);
@@ -417,7 +218,8 @@ export function analyzeAdvancedQuery(sql, schemaMetadata) {
     findings.push({
       type: 'schema_metadata_missing',
       severity: 'info',
-      message: 'Some query tables were not found in discovered schema metadata.',
+      message:
+        'Some query tables were not found in discovered schema metadata.',
       recommendation:
         'Refresh schema discovery and verify table names and aliases.',
       evidence: {
@@ -429,16 +231,16 @@ export function analyzeAdvancedQuery(sql, schemaMetadata) {
   return {
     queryFingerprint: normalizedSql,
     queryComplexity: {
-  tableCount: references.length,
-  joinCount,
-  joinColumnCount: joinColumns.length,
-  predicateCount: predicates.length,
-  orderByColumnCount: orderColumns.length,
-  usesSelectStar: hasSelectStar,
-  hasOrConditions,
-  hasLeadingWildcardLike,
-  hasFunctionsOnPredicates,
-},
+      tableCount: references.length,
+      joinCount,
+      joinColumnCount: joinColumns.length,
+      predicateCount: predicates.length,
+      orderByColumnCount: orderColumns.length,
+      usesSelectStar: hasSelectStar,
+      hasOrConditions,
+      hasLeadingWildcardLike,
+      hasFunctionsOnPredicates,
+    },
     tables: tableAnalyses,
     findingCount: findings.length,
     findings,
@@ -453,4 +255,3 @@ export function analyzeAdvancedQuery(sql, schemaMetadata) {
     ],
   };
 }
-

@@ -6,17 +6,10 @@ const currentFile = fileURLToPath(import.meta.url);
 const currentDir = path.dirname(currentFile);
 
 dotenv.config({
+  quiet: true,
   path: path.resolve(currentDir, "../../../.env"),
 });
 
-
-const requiredVariables = [
-  "MYSQL_HOST",
-  "MYSQL_USER",
-  "MYSQL_PASSWORD",
-  "MYSQL_DATABASE",
-  "DB_ENCRYPTION_KEY",
-];
 
 if (
   !process.env.DB_ENCRYPTION_KEY ||
@@ -25,12 +18,6 @@ if (
   throw new Error(
     'DB_ENCRYPTION_KEY must be a valid 64-character hexadecimal key.'
   );
-}
-
-for (const variable of requiredVariables) {
-  if (!process.env[variable]) {
-    throw new Error(`Missing environment variable: ${variable}`);
-  }
 }
 
 const requiredPostgresVariables = [

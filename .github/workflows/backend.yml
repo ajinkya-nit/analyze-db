@@ -1,0 +1,66 @@
+name: Backend
+on:
+  push:
+    branches: [analyze-db-v2, master]
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: adbtest
+          POSTGRES_PASSWORD: ephemeral-ci-postgres
+          POSTGRES_DB: postgres
+        ports: ['127.0.0.1:55874:5432']
+        options: >-
+          --health-cmd "pg_isready -U adbtest -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ephemeral-ci-mysql
+          MYSQL_DATABASE: adb_fixture
+        ports: ['127.0.0.1:53384:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1"
+          --health-interval 5s --health-timeout 5s --health-retries 25
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '55874'
+      PGUSER: adbtest
+      PGPASSWORD: ephemeral-ci-postgres
+      PGDATABASE: postgres
+      PGSSLMODE: disable
+      BETTER_AUTH_URL: http://127.0.0.1:53895
+      CUSTOMER_DB_TARGETS: 127.0.0.1:53384,127.0.0.1:55874
+      CUSTOMER_DB_PRIVATE_IPS: 127.0.0.1
+      CUSTOMER_DB_ALLOW_LOCAL_PLAINTEXT: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Prepare temporary databases
+        run: |
+          echo "DB_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          key=$(openssl rand -hex 24)
+          echo "TEST_MYSQL_PASSWORD=$key" >> "$GITHUB_ENV"
+          createdb adb_customer
+          psql -d adb_customer -v ON_ERROR_STOP=1 -f test/postgres-fixture.sql
+          { echo "SET @fixture_password='$key';"; cat test/mysql-fixture.sql; } | docker exec -i ${{ job.services.mysql.id }} sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot adb_fixture'
+      - run: npm run migrate && npm run migrate
+      - run: npm run test:integration
+      - run: docker build -t analyzedb-backend:test .

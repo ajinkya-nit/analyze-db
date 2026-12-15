@@ -16,7 +16,7 @@ export function requestLogger(req, res, next) {
     logger.info({
       requestId,
       method: req.method,
-      url: req.originalUrl,
+      url: req.path,
       statusCode: res.statusCode,
       durationMs: Number(duration.toFixed(2)),
     }, 'HTTP request completed');

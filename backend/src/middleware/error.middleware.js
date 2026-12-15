@@ -5,7 +5,7 @@ export function notFoundHandler(req, res, next) {
   next(
     new ApiError(
       404,
-      `Route not found: ${req.method} ${req.originalUrl}`
+      `Route not found: ${req.method} ${req.path}`
     )
   );
 }
@@ -14,6 +14,9 @@ export function errorHandler(err, req, res, next) {
   if (res.headersSent) {
     return next(err);
   }
+
+  if (err.type === 'entity.parse.failed') err = new ApiError(400, 'Invalid JSON.');
+  if (err.type === 'entity.too.large') err = new ApiError(413, 'Request body too large.');
 
   const isOperational = err instanceof ApiError;
 
@@ -32,10 +35,10 @@ export function errorHandler(err, req, res, next) {
   const logData = {
     requestId: req.id,
     method: req.method,
-    url: req.originalUrl,
+    url: req.path,
     statusCode,
     errorName: err.name,
-    errorMessage: err.message,
+    errorCode: err.code,
   };
 
   if (statusCode >= 500) {

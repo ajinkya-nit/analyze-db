@@ -1,3 +1,4 @@
+import { openPostgresCustomer } from '../database/adapters/postgres-customer.adapter.js';
 import {
   encryptCredential,
   decryptCredential,
@@ -7,22 +8,21 @@ import * as projectRepository from '../repositories/project.repository.js';
 
 import * as connectionRepository from '../repositories/database-connection.repository.js';
 
-import mysql from 'mysql2/promise';
+import { openCustomerDatabase } from '../database/customer-mysql.js';
 import ApiError from '../utils/ApiError.js';
 import logger from '../config/logger.js';
 
 export async function verifyDatabaseConnection(config) {
+  const postgres = config.engine === 'postgresql';
   let connection;
 
   try {
-    connection = await mysql.createConnection({
+    connection = await (postgres ? openPostgresCustomer : openCustomerDatabase)({
       host: config.host.trim(),
       port: Number(config.port),
       user: config.username.trim(),
       password: config.password,
       database: config.database.trim(),
-      connectTimeout: 5000,
-      multipleStatements: false,
     });
 
     await connection.query('SELECT 1 AS connected');
@@ -41,6 +41,7 @@ export async function verifyDatabaseConnection(config) {
       'Customer database connection failed'
     );
 
+    if (error instanceof ApiError) throw error;
     if (error.code === 'ER_ACCESS_DENIED_ERROR') {
       throw new ApiError(
         422,
@@ -100,7 +101,7 @@ export async function createProjectDatabaseConnection(
     await connectionRepository.createDatabaseConnection({
       projectId,
       name: config.name,
-      engine: 'mysql',
+      engine: config.engine ?? 'mysql',
       host: config.host.trim(),
       port: Number(config.port),
       databaseName: config.database.trim(),
@@ -181,13 +182,7 @@ export async function testSavedProjectDatabaseConnection(
     throw new ApiError(404, 'Database connection not found.');
   }
 
-  // 3. This implementation currently supports MySQL only.
-  if (connection.engine !== 'mysql') {
-    throw new ApiError(
-      400,
-      'Testing this database engine is not supported yet.'
-    );
-  }
+
 
   // 4. Retrieve the encrypted password separately.
   const credential =
@@ -229,6 +224,7 @@ export async function testSavedProjectDatabaseConnection(
   // Test the external MySQL connection.
   try {
     const result = await verifyDatabaseConnection({
+      engine: connection.engine,
       host: connection.host,
       port: connection.port,
       username: connection.username,

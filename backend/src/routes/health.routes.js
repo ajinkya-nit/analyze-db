@@ -1,11 +1,11 @@
 import express from 'express';
-import { testDatabaseConnection } from '../database/connection.js';
+import { testPostgresConnection } from '../database/postgres.connection.js';
 
 const router = express.Router();
 
 router.get('/health', async (req, res) => {
   try {
-    await testDatabaseConnection();
+    await testPostgresConnection();
 
     return res.status(200).json({
       status: 'ok',
@@ -16,7 +16,7 @@ router.get('/health', async (req, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('Health check failed:', error.message);
+    console.error('Health check failed', error.code);
 
     return res.status(503).json({
       status: 'error',

@@ -1,25 +1,25 @@
-import mysql from 'mysql2/promise';
+import {
+  openPostgresCustomer,
+  explainPostgres,
+} from '../database/adapters/postgres-customer.adapter.js';
+import { openCustomerDatabase } from '../database/customer-mysql.js';
 
 import * as projectRepository from '../repositories/project.repository.js';
 
 import * as connectionRepository from '../repositories/database-connection.repository.js';
 import * as schemaMetadataRepository from '../repositories/schema-metadata.repository.js';
 
-import {
-  analyzeAdvancedQuery,
-} from './advanced-query-intelligence.service.js';
+import { analyzeAdvancedQuery } from './advanced-query-intelligence.service.js';
 
-import {
-  decryptCredential,
-} from '../utils/credential-encryption.js';
+import { decryptCredential } from '../utils/credential-encryption.js';
 
-import {
-  explainSelectQuery,
-} from '../database/adapters/mysql-query-plan.adapter.js';
+import { generateIndexCandidates } from './index-candidate.service.js';
 
-import {
-  analyzeQueryExecutionPlan,
-} from './query-plan-analysis.service.js';
+import { scoreIndexCandidates } from './index-scoring.service.js';
+
+import { explainSelectQuery } from '../database/adapters/mysql-query-plan.adapter.js';
+
+import { analyzeQueryExecutionPlan } from './query-plan-analysis.service.js';
 
 import ApiError from '../utils/ApiError.js';
 
@@ -34,31 +34,22 @@ export async function analyzeQueryPerformance(
   connectionId,
   sql
 ) {
-  const project = await projectRepository.findProjectById(
-    projectId,
-    userId
-  );
+  const project = await projectRepository.findProjectById(projectId, userId);
 
   if (!project) {
     throw new ApiError(404, 'Project not found.');
   }
 
-  const connection =
-    await connectionRepository.findDatabaseConnectionById(
-      connectionId,
-      projectId
-    );
+  const connection = await connectionRepository.findDatabaseConnectionById(
+    connectionId,
+    projectId
+  );
 
   if (!connection) {
     throw new ApiError(404, 'Database connection not found.');
   }
 
-  if (connection.engine !== 'mysql') {
-    throw new ApiError(
-      400,
-      'Query performance analysis for this database engine is not supported yet.'
-    );
-  }
+  const postgres = connection.engine === 'postgresql';
 
   const credential =
     await connectionRepository.findDatabaseConnectionCredentialsById(
@@ -67,48 +58,71 @@ export async function analyzeQueryPerformance(
     );
 
   if (!credential?.password_encrypted) {
-    throw new ApiError(
-      500,
-      'Saved database credentials are unavailable.'
-    );
+    throw new ApiError(500, 'Saved database credentials are unavailable.');
   }
 
+  let stage = 'decrypt';
   let password;
   let externalConnection;
 
   try {
-    password = decryptCredential(
-      credential.password_encrypted
-    );
+    password = decryptCredential(credential.password_encrypted);
 
-    externalConnection = await mysql.createConnection({
+    stage = 'connect';
+    externalConnection = await (
+      postgres ? openPostgresCustomer : openCustomerDatabase
+    )({
       host: connection.host,
       port: Number(connection.port),
       user: connection.username,
       password,
       database: connection.database_name,
-      connectTimeout: 5_000,
-      multipleStatements: false,
-      charset: 'utf8mb4',
     });
 
-    const plan = await explainSelectQuery(
-      externalConnection,
-      sql
-    );
+    stage = 'explain';
+    if (postgres)
+      return await explainPostgres(
+        externalConnection,
+        sql,
+        connection.database_name
+      );
+    const plan = await explainSelectQuery(externalConnection, sql);
 
+    stage = 'plan';
     const analysis = analyzeQueryExecutionPlan(plan);
 
+    stage = 'metadata';
     const schemaMetadata =
       await schemaMetadataRepository.findSchemaMetadataByConnectionId(
         connectionId
       );
 
-    const advancedAnalysis = analyzeAdvancedQuery(
-      sql,
-      schemaMetadata
-    );
+    stage = 'recommendations';
+    const advancedAnalysis = analyzeAdvancedQuery(sql, schemaMetadata);
 
+    const indexCandidates = generateIndexCandidates({
+      advancedAnalysis,
+      schemaMetadata,
+      executionPlan: analysis,
+    });
+
+    const scoredIndexCandidates = scoreIndexCandidates(indexCandidates);
+
+    const indexRecommendations = {
+      candidateCount: scoredIndexCandidates.length,
+
+      recommendedCount: scoredIndexCandidates.filter(
+        (candidate) => candidate.isRecommendedForReview
+      ).length,
+
+      candidates: scoredIndexCandidates,
+    };
+
+    advancedAnalysis.recommendations = scoredIndexCandidates.filter(
+      (c) => c.isRecommendedForReview
+    );
+    advancedAnalysis.recommendationCount =
+      advancedAnalysis.recommendations.length;
     logger.info(
       {
         connectionId,
@@ -124,13 +138,19 @@ export async function analyzeQueryPerformance(
       databaseName: connection.database_name,
       analysisMethod: 'EXPLAIN FORMAT=JSON',
       queryExecuted: false,
+
       executionPlan: analysis,
+
       advancedIntelligence: advancedAnalysis,
+
+      indexRecommendations,
     };
   } catch (error) {
     logger.warn(
       {
         connectionId,
+        stage,
+        errorName: error.name,
         errorCode: error.code || 'UNKNOWN',
         requestOperation: 'query_performance_analysis',
       },
@@ -142,6 +162,7 @@ export async function analyzeQueryPerformance(
     }
 
     if (
+      ['42601', '42P01', '42703', '42501'].includes(error.code) ||
       error.code === 'ER_PARSE_ERROR' ||
       error.code === 'ER_BAD_FIELD_ERROR' ||
       error.code === 'ER_NO_SUCH_TABLE' ||
@@ -150,11 +171,12 @@ export async function analyzeQueryPerformance(
     ) {
       throw new ApiError(
         422,
-        'MySQL could not generate an execution plan. Check the SQL syntax, table names, column names, and database permissions.'
+        'The database could not generate an execution plan. Check the SQL syntax, table names, column names, and database permissions.'
       );
     }
 
     if (
+      error.code === 'ECONNRESET' ||
       error.code === 'ETIMEDOUT' ||
       error.code === 'PROTOCOL_SEQUENCE_TIMEOUT' ||
       error.code === 'PROTOCOL_CONNECTION_LOST'

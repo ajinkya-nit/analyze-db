@@ -233,3 +233,11 @@ export async function findSchemaSnapshotById(
 
   return result.rows[0] ?? null;
 }
+
+export async function recentSchemaSnapshots(connectionId) {
+  const { rows } = await postgresPool.query(
+    'SELECT created_at, schema_metadata FROM schema_snapshots WHERE connection_id=$1 ORDER BY snapshot_number DESC LIMIT 2',
+    [connectionId]
+  );
+  return rows;
+}

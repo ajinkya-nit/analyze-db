@@ -14,9 +14,12 @@ export async function explainSelectQuery(connection, sql) {
     throw new TypeError('A valid SELECT query is required.');
   }
 
-  await connection.query(
-    `SET SESSION max_execution_time = ${MAX_EXECUTION_TIME_MS}`
-  );
+  for (const statement of [
+    'SET SESSION TRANSACTION READ ONLY',
+    'SET SESSION max_execution_time = ' + MAX_EXECUTION_TIME_MS,
+  ]) {
+    await connection.query({ sql: statement, timeout: QUERY_TIMEOUT_MS });
+  }
 
   const [rows] = await connection.query({
     sql: `EXPLAIN FORMAT=JSON ${sql}`,
