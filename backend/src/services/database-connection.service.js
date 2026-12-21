@@ -107,6 +107,7 @@ export async function createProjectDatabaseConnection(
       databaseName: config.database.trim(),
       username: config.username.trim(),
       passwordEncrypted,
+      verified: true,
     });
 
   return savedConnection;

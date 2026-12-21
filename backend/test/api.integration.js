@@ -104,6 +104,8 @@ test(
     };
     const saved = await request(root, { ...target, name: 'fixture' }, 201);
     assert.equal(saved.password_encrypted, undefined);
+  assert.equal(saved.connection_status, 'connected');
+  assert.ok(saved.last_tested_at);
     const url = root + '/' + saved.id;
     await request(url + '/schema/discover', {});
     await request(url + '/schema/discover', {});
