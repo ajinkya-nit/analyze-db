@@ -23,8 +23,9 @@ The browser tests require Google Chrome. They cover navigation, keyboard search,
 
 ## Design system
 
-- Color tokens in src/styles.css support light and dark themes.
-- DM Sans is the UI font and IBM Plex Mono is used for technical labels.
+- Color tokens in src/styles.css support a light-first workspace and an optional dark theme.
+- DM Sans is the UI font and IBM Plex Mono is used for technical labels. Both fonts are bundled locally.
+- A compact global header and separate navigation and content panels provide a consistent visual frame.
 - The sidebar groups features by workspace, schema intelligence, performance, and optimization.
 - Shared buttons, badges, cards, section headings and metric cards live in src/components/ui.tsx.
 - Add feature routes to src/navigation.ts and render each feature through the application shell.

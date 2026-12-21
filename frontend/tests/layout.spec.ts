@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test('desktop navigation, theme persistence, and command palette', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Database overview' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.getByRole('link', { name: 'Schema explorer' }).click();
   await expect(page).toHaveURL('/schema');
   await page.keyboard.press('Control+k');
@@ -10,9 +11,9 @@ test('desktop navigation, theme persistence, and command palette', async ({ page
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/workload');
   await page.getByRole('button', { name: 'Toggle theme' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: 'Toggle sidebar' }).click();
   await expect(page.locator('.app')).toHaveClass(/collapsed/);
 });

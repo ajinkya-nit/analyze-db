@@ -67,28 +67,80 @@ function CommandPalette({ close }: { close: () => void }) {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<Theme>(() => localStorage.getItem('adb-theme') === 'light' ? 'light' : 'dark');
+  const [theme, setTheme] = useState<Theme>(() => localStorage.getItem('adb-theme') === 'dark' ? 'dark' : 'light');
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const location = useLocation();
   const current = pages.find(p => p.path === location.pathname);
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('adb-theme', theme); }, [theme]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('adb-theme', theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171e24' : '#e9eeed');
+  }, [theme]);
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
   useEffect(() => {
     function keydown(e: KeyboardEvent) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(v => !v); } if (e.key === 'Escape') { setPalette(false); setMobileOpen(false); } }
     window.addEventListener('keydown', keydown); return () => window.removeEventListener('keydown', keydown);
   }, []);
-  return <div className={`app ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
-    {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
-    <aside className="sidebar">
-      <Link className="brand" to="/" aria-label="AnalyzeDB home"><span className="brand-icon"><DatabaseZap size={23}/></span><span className="brand-name">Analyze<span>DB</span><small>DATABASE INTELLIGENCE</small></span></Link>
-      <Link className="workspace" to="/projects" title="Projects"><span className="workspace-icon"><LayoutGrid size={18}/></span><span className="workspace-copy"><b>Personal workspace</b><small>Preview workspace</small></span><ChevronsUpDown size={15}/></Link>
-      <nav aria-label="Main navigation">{groups.map(group => <div className="nav-group" key={group.name}>{group.name && <div className="nav-label">{group.name}</div>}{group.items.map(item => <NavLink end={item.path === '/'} key={item.path} to={item.path} title={item.title} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}><item.icon size={18}/><span>{item.title}</span></NavLink>)}</div>)}</nav>
-      <div className="sidebar-bottom"><a href="https://github.com/ajinkya-nit/analyze-db" target="_blank" rel="noreferrer" className="nav-item" title="Repository"><CircleHelp size={18}/><span>Documentation & help</span><ExternalLink size={13}/></a><div className="sidebar-status"><span className="dot"/><span>Frontend preview</span><Badge>v2</Badge></div></div>
-    </aside>
-    <div className="workspace-main"><header className="topbar"><div className="topbar-left"><button className="icon-button desktop-toggle" title="Toggle sidebar" aria-label="Toggle sidebar" onClick={() => setCollapsed(v => !v)}><PanelLeftClose size={19}/></button><button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={21}/></button><span className="divider"/><span className="breadcrumb">Workspace <ChevronDown size={13}/></span><span className="slash">/</span><strong>{current?.title ?? 'Page'}</strong></div><div className="topbar-right"><button className="search-button" onClick={() => setPalette(true)}><Search size={17}/><span>Quick navigation</span><kbd>Ctrl K</kbd></button><button className="icon-button" aria-label="Toggle theme" title="Toggle theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button><Link className="avatar" aria-label="Workspace settings" to="/settings"><Terminal size={17}/></Link></div></header>
-      <main className="main-content"><Routes><Route path="/" element={<Overview/>}/>{pages.filter(p => p.path !== '/').map(p => <Route key={p.path} path={p.path} element={<FeaturePage page={p} theme={theme} setTheme={setTheme}/>}/>)}<Route path="*" element={<Card className="empty-state"><AlertTriangle/><h2>Page unavailable</h2><Link to="/" className="button button-primary">Go to overview</Link></Card>}/></Routes></main>
-    </div>{palette && <CommandPalette close={() => setPalette(false)}/>}
-  </div>;
+  return (
+    <div className={`app ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+      <header className="topbar">
+        <div className="topbar-left">
+          <button className="icon-button mobile-toggle" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={20}/></button>
+          <Link className="brand" to="/" aria-label="AnalyzeDB home">
+            <span className="brand-icon"><DatabaseZap size={21}/></span>
+            <span className="brand-name">Analyze<span>DB</span></span>
+          </Link>
+          <span className="topbar-separator">/</span>
+          <Link className="workspace-pill" to="/projects"><LayoutGrid size={14}/><span>Personal workspace</span><ChevronDown size={13}/></Link>
+          <span className="topbar-separator breadcrumb-separator">/</span>
+          <span className="breadcrumb">{current?.title ?? 'Page'}</span>
+        </div>
+        <div className="topbar-right">
+          <span className="preview-pill"><span className="dot"/> Preview workspace</span>
+          <button className="icon-button search-topbar" aria-label="Quick navigation" title="Quick navigation (Ctrl K)" onClick={() => setPalette(true)}><Search size={18}/></button>
+          <button className="icon-button" aria-label="Toggle theme" title="Toggle theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</button>
+          <Link className="avatar" aria-label="Workspace settings" to="/settings"><Terminal size={17}/></Link>
+        </div>
+      </header>
+      {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
+      <aside className="sidebar">
+        <div className="sidebar-tools">
+          <button className="search-button" onClick={() => setPalette(true)} aria-label="Quick navigation"><Search size={15}/><span>Search workspace</span><kbd>Ctrl K</kbd></button>
+          <button className="icon-button desktop-toggle" title="Toggle sidebar" aria-label="Toggle sidebar" aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)}><PanelLeftClose size={17}/></button>
+        </div>
+        <nav aria-label="Main navigation">
+          {groups.map(group => (
+            <div className="nav-group" key={group.name}>
+              {group.name && <div className="nav-label">{group.name}</div>}
+              {group.items.map(item => (
+                <NavLink end={item.path === '/'} key={item.path} to={item.path} title={item.title} aria-label={item.title} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <item.icon size={16}/><span>{item.title}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="sidebar-context">
+            <div className="context-icon"><Database size={18}/></div>
+            <div><strong>Database workspace</strong><p>No database connected</p></div>
+            <Link className="button button-secondary" to="/connections">Manage connections <ArrowRight size={13}/></Link>
+          </div>
+          <a href="https://github.com/ajinkya-nit/analyze-db/blob/analyze-db-v2/backend/README.md" target="_blank" rel="noreferrer" className="nav-item" title="Documentation"><CircleHelp size={16}/><span>Documentation</span><ExternalLink size={12}/></a>
+        </div>
+      </aside>
+      <div className="workspace-main">
+        <main className="main-content">
+          <Routes>
+            <Route path="/" element={<Overview/>}/>
+            {pages.filter(p => p.path !== '/').map(p => <Route key={p.path} path={p.path} element={<FeaturePage page={p} theme={theme} setTheme={setTheme}/>}/>)}
+            <Route path="*" element={<Card className="empty-state"><AlertTriangle/><h2>Page unavailable</h2><Link to="/" className="button button-primary">Go to overview</Link></Card>}/>
+          </Routes>
+        </main>
+      </div>
+      {palette && <CommandPalette close={() => setPalette(false)}/>}
+    </div>
+  );
 }
