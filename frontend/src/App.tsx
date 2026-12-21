@@ -1,53 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, ArrowUpRight, ChevronDown, ChevronsUpDown, Database, DatabaseZap, LayoutGrid, Lightbulb, Menu, Moon, PanelLeftClose, Search, Sun, Table2, X, CircleHelp, Check, Layers3, History, AlertTriangle, Terminal, ExternalLink } from 'lucide-react';
+import { ArrowRight, ChevronDown, Database, DatabaseZap, LayoutGrid, Menu, Moon, PanelLeftClose, Search, Sun, CircleHelp, Check, AlertTriangle, Terminal, ExternalLink } from 'lucide-react';
 import { groups, pages } from './navigation';
-import { Badge, Button, Card, Metric, SectionHeader } from './components/ui';
+import { Badge, Button, Card, SectionHeader } from './components/ui';
+import Overview from './Overview';
 
 type Theme = 'dark' | 'light';
-const chart = [31, 43, 35, 49, 44, 29, 58, 53, 45, 62, 48, 71, 55, 63, 49, 74, 68, 59, 83, 66, 76, 55, 62, 72, 65, 82, 70, 91, 71, 84];
-const findings = [
-  { title: 'Missing index on orders.customer_id', detail: 'orders · Index coverage', priority: 'High', tone: 'danger' as const, icon: Lightbulb },
-  { title: 'Repeated query performing a full table scan', detail: 'order_items · Query performance', priority: 'Medium', tone: 'warning' as const, icon: Activity },
-  { title: 'Review overlapping customer indexes', detail: 'customers · Schema intelligence', priority: 'Low', tone: 'neutral' as const, icon: Layers3 },
-];
-
-function Overview() {
-  return <>
-    <div className="page-heading">
-      <div><div className="eyebrow"><span className="dot" /> WORKSPACE PREVIEW</div><h1>Database overview</h1><p>Understand the health and performance of your databases.</p></div>
-      <Link className="button button-primary" to="/connections"><Database size={16} /> Connect database</Link>
-    </div>
-    <div className="preview-banner"><div><DatabaseZap size={17} /><span>You're viewing an illustrative workspace. Connect a database to start exploring real insights.</span></div><Link to="/connections">Get started <ArrowRight size={14} /></Link></div>
-    <div className="metric-grid">
-      <Metric label="Database health" value="84 / 100" detail="Illustrative health score" icon={<Activity size={18} />} tone="success" />
-      <Metric label="Schema objects" value="28" detail="24 tables · 4 views" icon={<Table2 size={18} />} />
-      <Metric label="Index coverage" value="92%" detail="Illustrative coverage" icon={<Layers3 size={18} />} tone="success" />
-      <Metric label="Optimization findings" value="6" detail="2 high priority" icon={<Lightbulb size={18} />} tone="warning" />
-    </div>
-    <div className="dashboard-grid">
-      <Card className="chart-card"><SectionHeader title="Workload activity" subtitle="Illustrative query executions over 30 days" action={<Badge>Example data</Badge>} />
-        <div className="chart-summary"><strong>24,680</strong><span className="muted">executions</span></div>
-        <div className="chart" role="img" aria-label="Illustrative bar chart showing increasing query activity">
-          <div className="axis"><span>1.2k</span><span>800</span><span>400</span><span>0</span></div>
-          <div className="chart-plot"><div className="chart-lines"><i/><i/><i/><i/></div><div className="bars">{chart.map((value, i) => <div key={i} className="bar" style={{ height: `${value}%` }} title={`Day ${i + 1}: ${Math.round(value * 12)} executions`} />)}</div></div>
-        </div><div className="chart-labels"><span>Day 1</span><span>Day 10</span><span>Day 20</span><span>Day 30</span></div>
-      </Card>
-      <Card className="health-card"><SectionHeader title="Database health" subtitle="Illustrative health breakdown" />
-        <div className="gauge"><div className="gauge-inner"><strong>84</strong><span>of 100</span></div></div>
-        <div className="health-status"><Badge tone="success"><span className="dot"/> Good health</Badge></div>
-        <div className="health-rows"><div><span>Schema quality</span><b>91%</b></div><div><span>Workload performance</span><b>77%</b></div></div>
-        <Link className="text-link" to="/health">View health report <ArrowUpRight size={14}/></Link>
-      </Card>
-    </div>
-    <Card className="findings-card"><SectionHeader title="Optimization opportunities" subtitle="Examples of actionable findings" action={<Link className="button button-secondary" to="/recommendations">View all <ArrowRight size={15}/></Link>}/>
-      <div className="finding-list">{findings.map(f => <Link to="/recommendations" key={f.title} className="finding"><span className={`finding-icon ${f.tone}`}><f.icon size={18}/></span><div><strong>{f.title}</strong><span>{f.detail}</span></div><Badge tone={f.tone}>{f.priority}</Badge><ArrowRight size={16}/></Link>)}</div>
-    </Card>
-    <footer>AnalyzeDB · Database intelligence workspace</footer>
-  </>;
-}
-
 function FeaturePage({ page, theme, setTheme }: { page: typeof pages[number]; theme: Theme; setTheme: (theme: Theme) => void }) {
   if (page.path === '/settings') return <><div className="page-heading"><div><h1>{page.title}</h1><p>{page.description}</p></div></div><Card><SectionHeader title="Appearance" subtitle="Choose the theme used throughout AnalyzeDB."/><div className="theme-options">{(['dark', 'light'] as const).map(option => <Button key={option} variant={theme === option ? 'primary' : 'secondary'} onClick={() => setTheme(option)}>{option === 'dark' ? <Moon size={16}/> : <Sun size={16}/>} {option === 'dark' ? 'Dark' : 'Light'} {theme === option && <Check size={15}/>}</Button>)}</div></Card></>;
   return <><div className="page-heading"><div><h1>{page.title}</h1><p>{page.description}</p></div><Badge>Workspace scaffold</Badge></div><Card className="empty-state"><span className="empty-icon"><page.icon size={28}/></span><h2>{page.path === '/connections' ? 'Database connections' : page.title}</h2><p>{page.path === '/connections' ? 'Connection management and authentication will be integrated with the backend in the next frontend milestone.' : 'This section has its own route and shared layout. Its live database experience will be added during feature implementation.'}</p><Link className="button button-secondary" to="/">Back to overview <ArrowRight size={16}/></Link></Card></>;
@@ -107,7 +66,7 @@ export default function App() {
       {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
       <aside className="sidebar">
         <div className="sidebar-tools">
-          <button className="search-button" onClick={() => setPalette(true)} aria-label="Quick navigation"><Search size={15}/><span>Search workspace</span><kbd>Ctrl K</kbd></button>
+          <button className="search-button" onClick={() => setPalette(true)} aria-label="Quick navigation"><Search size={15}/><span>Search...</span><kbd>Ctrl K</kbd></button>
           <button className="icon-button desktop-toggle" title="Toggle sidebar" aria-label="Toggle sidebar" aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)}><PanelLeftClose size={17}/></button>
         </div>
         <nav aria-label="Main navigation">

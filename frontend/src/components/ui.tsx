@@ -1,5 +1,4 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { ArrowUpRight } from 'lucide-react';
 
 export function Button({ children, variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' }) {
   return <button className={`button button-${variant} ${className}`} {...props}>{children}</button>;
@@ -17,6 +16,22 @@ export function SectionHeader({ title, subtitle, action }: { title: string; subt
   return <div className="section-header"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>;
 }
 
-export function Metric({ label, value, detail, icon, tone = 'neutral' }: { label: string; value: string; detail: string; icon: ReactNode; tone?: 'neutral' | 'success' | 'warning' }) {
-  return <Card className="metric"><div className="metric-top"><span>{label}</span><span className="metric-icon">{icon}</span></div><strong>{value}</strong><div className={`metric-detail ${tone}`}>{tone !== 'neutral' && <ArrowUpRight size={14} />}{detail}</div></Card>;
+export function Metric({ label, value, detail, icon, tone = 'neutral', color = 'green' }: {
+  label: string;
+  value: string;
+  detail: string;
+  icon: ReactNode;
+  tone?: 'neutral' | 'success' | 'warning';
+  color?: 'green' | 'blue' | 'violet' | 'amber';
+}) {
+  return (
+    <div className="metric">
+      <span className={`metric-icon icon-${color}`}>{icon}</span>
+      <div className="metric-copy">
+        <span className="metric-label">{label}</span>
+        <strong>{value}</strong>
+        <span className={`metric-detail ${tone}`}>{detail}</span>
+      </div>
+    </div>
+  );
 }

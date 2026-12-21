@@ -28,6 +28,7 @@ The browser tests require Google Chrome. They cover navigation, keyboard search,
 - A compact global header and separate navigation and content panels provide a consistent visual frame.
 - The sidebar groups features by workspace, schema intelligence, performance, and optimization.
 - Shared buttons, badges, cards, section headings and metric cards live in src/components/ui.tsx.
+- src/Overview.tsx and src/overview.css organize the example dashboard with quick-start cards, summary metrics, workload range controls, schema and optimization panels.
 - Add feature routes to src/navigation.ts and render each feature through the application shell.
 
 Authentication, live database connections, and data fetching are planned for the next frontend milestone. The AI assistant is planned separately.
