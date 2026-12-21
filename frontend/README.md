@@ -19,7 +19,7 @@ npm run typecheck
 npm test
 ```
 
-The browser tests require Google Chrome. They cover navigation, keyboard search, theme persistence, sidebar collapse and mobile layout. Deploy the production build with an SPA fallback to index.html.
+The browser tests require Google Chrome and run against a separate production preview on port 4173. They cover navigation, keyboard search, theme persistence, sidebar collapse, shared icon styling and mobile layout. Deploy the production build with an SPA fallback to index.html.
 
 ## Design system
 
@@ -28,6 +28,7 @@ The browser tests require Google Chrome. They cover navigation, keyboard search,
 - A compact global header and separate navigation and content panels provide a consistent visual frame.
 - The sidebar groups features by workspace, schema intelligence, performance, and optimization.
 - Shared buttons, badges, cards, section headings and metric cards live in src/components/ui.tsx.
+- Use the shared IconTile in src/components/IconTile.tsx for feature icons, navigation, metrics, table rows and empty states. Choose a semantic color and size from its built-in options. Navigation defines the color for each feature. Use plain glyphs for compact controls such as arrows and search.
 - src/Overview.tsx and src/overview.css organize the example dashboard with quick-start cards, summary metrics, workload range controls, schema and optimization panels.
 - Add feature routes to src/navigation.ts and render each feature through the application shell.
 

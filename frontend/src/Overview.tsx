@@ -2,29 +2,30 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity, ArrowRight, ArrowUpRight, ChevronRight, Code2, Database,
-  DatabaseZap, HeartPulse, Layers3, Lightbulb, Table2,
+  DatabaseZap, HeartPulse, Layers3, LayoutDashboard, Lightbulb, Table2,
 } from 'lucide-react';
-import { Badge, Card, Metric, SectionHeader } from './components/ui';
+import { Badge, Card, Metric, PageTitle, SectionHeader } from './components/ui';
+import { IconTile } from './components/IconTile';
 import './overview.css';
 
 const quickActions = [
   {
     title: 'Connect a database', description: 'Add a MySQL or PostgreSQL connection.',
-    path: '/connections', icon: DatabaseZap, color: 'green',
+    path: '/connections', icon: DatabaseZap, iconTone: 'green',
   },
   {
     title: 'Explore your schema', description: 'Inspect tables, keys and relationships.',
-    path: '/schema', icon: Table2, color: 'blue',
+    path: '/schema', icon: Table2, iconTone: 'blue',
   },
   {
     title: 'Analyze a query', description: 'Understand SQL execution plans and costs.',
-    path: '/sql', icon: Code2, color: 'violet',
+    path: '/sql', icon: Code2, iconTone: 'violet',
   },
   {
     title: 'Optimize performance', description: 'Find indexes and review recommendations.',
-    path: '/recommendations', icon: Lightbulb, color: 'amber',
+    path: '/recommendations', icon: Lightbulb, iconTone: 'amber',
   },
-];
+] as const;
 
 const executions = [
   310, 430, 350, 490, 440, 290, 580, 530, 450, 620,
@@ -40,10 +41,10 @@ const tables = [
 ];
 
 const findings = [
-  { title: 'Missing index on orders.customer_id', detail: 'orders · Index coverage', priority: 'High', tone: 'danger' as const, icon: Lightbulb },
-  { title: 'Repeated query performing a full table scan', detail: 'order_items · Query performance', priority: 'Medium', tone: 'warning' as const, icon: Activity },
-  { title: 'Review overlapping customer indexes', detail: 'customers · Schema intelligence', priority: 'Low', tone: 'neutral' as const, icon: Layers3 },
-];
+  { title: 'Missing index on orders.customer_id', detail: 'orders · Index coverage', priority: 'High', tone: 'danger', icon: Lightbulb, iconTone: 'rose' },
+  { title: 'Repeated query performing a full table scan', detail: 'order_items · Query performance', priority: 'Medium', tone: 'warning', icon: Activity, iconTone: 'amber' },
+  { title: 'Review overlapping customer indexes', detail: 'customers · Schema intelligence', priority: 'Low', tone: 'neutral', icon: Layers3, iconTone: 'violet' },
+] as const;
 
 function QuickStart() {
   return (
@@ -53,7 +54,7 @@ function QuickStart() {
         {quickActions.map(action => (
           <Link className="quick-action" to={action.path} key={action.path}>
             <div className="quick-action-top">
-              <span className={`action-icon icon-${action.color}`}><action.icon size={19} strokeWidth={1.8}/></span>
+              <IconTile icon={action.icon} tone={action.iconTone}/>
               <ChevronRight size={16} className="action-arrow"/>
             </div>
             <strong>{action.title}</strong>
@@ -76,6 +77,8 @@ function WorkloadPanel() {
       <SectionHeader
         title="Workload activity"
         subtitle="Query executions over time"
+        icon={Activity}
+        iconTone="violet"
         action={<Link to="/workload" className="text-link">View workload <ArrowUpRight size={13}/></Link>}
       />
       <div className="workload-summary">
@@ -106,14 +109,14 @@ function WorkloadPanel() {
 function SchemaPanel() {
   return (
     <Card className="schema-panel">
-      <SectionHeader title="Schema overview" action={<Link className="text-link" to="/schema">View schema <ArrowUpRight size={13}/></Link>}/>
+      <SectionHeader title="Schema overview" icon={Table2} iconTone="blue" action={<Link className="text-link" to="/schema">View schema <ArrowUpRight size={13}/></Link>}/>
       <div className="table-scroll">
         <table className="data-table">
           <thead><tr><th scope="col">Table name</th><th scope="col">Est. rows</th><th scope="col">Indexes</th><th scope="col">Coverage</th></tr></thead>
           <tbody>
             {tables.map(table => (
               <tr key={table.name}>
-                <td><span className="table-name"><Table2 size={14}/>{table.name}</span></td>
+                <td><span className="table-name"><IconTile icon={Table2} tone="blue" size="xs"/>{table.name}</span></td>
                 <td className="number">{table.rows}</td>
                 <td className="number">{table.indexes}</td>
                 <td><Badge tone={table.status === 'Covered' ? 'success' : 'warning'}>{table.status}</Badge></td>
@@ -123,7 +126,7 @@ function SchemaPanel() {
         </table>
       </div>
       <div className="schema-summary">
-        <div className="action-icon icon-amber"><Layers3 size={18}/></div>
+        <IconTile icon={Layers3} tone="amber"/>
         <div><strong>2 example tables need index review</strong><p>Inspect index coverage and potential gaps.</p></div>
         <Link to="/indexes" className="text-link" aria-label="Review index coverage"><ArrowUpRight size={16}/></Link>
       </div>
@@ -134,7 +137,7 @@ function SchemaPanel() {
 function HealthPanel() {
   return (
     <Card className="compact-health">
-      <SectionHeader title="Database health" action={<Badge tone="success"><span className="dot"/> Good</Badge>}/>
+      <SectionHeader title="Database health" icon={HeartPulse} iconTone="green" action={<Badge tone="success"><span className="dot"/> Good</Badge>}/>
       <div className="health-body">
         <div className="gauge" aria-label="Example health score of 84 out of 100">
           <div className="gauge-inner"><strong>84</strong><span>of 100</span></div>
@@ -155,10 +158,7 @@ export default function Overview() {
   return (
     <div className="overview-page">
       <div className="page-heading overview-heading">
-        <div>
-          <h1>Database overview</h1>
-          <p>Monitor database structure, workload and optimization opportunities.</p>
-        </div>
+        <PageTitle title="Database overview" description="Monitor database structure, workload and optimization opportunities." icon={LayoutDashboard} iconTone="green"/>
         <div className="heading-actions">
           <Link className="button button-primary" to="/connections"><Database size={15}/> Connect database</Link>
           <Link className="button button-secondary" to="/sql"><Code2 size={15}/> SQL analyzer</Link>
@@ -170,10 +170,10 @@ export default function Overview() {
         <span className="sample-label"><span className="sample-dot"/> Example data <span className="sample-help">· Connect a database for live insights</span></span>
       </div>
       <section className="metric-grid" aria-label="Example database metrics">
-        <Metric label="Database health" value="84 / 100" detail="Good health" icon={<HeartPulse size={19}/>} tone="success" color="green"/>
-        <Metric label="Schema objects" value="28" detail="24 tables · 4 views" icon={<Table2 size={19}/>} color="blue"/>
-        <Metric label="Index coverage" value="92%" detail="Example coverage" icon={<Layers3 size={19}/>} color="violet"/>
-        <Metric label="Optimization findings" value="6" detail="2 high priority" icon={<Lightbulb size={19}/>} tone="warning" color="amber"/>
+        <Metric label="Database health" value="84 / 100" detail="Good health" icon={HeartPulse} tone="success" iconTone="green"/>
+        <Metric label="Schema objects" value="28" detail="24 tables · 4 views" icon={Table2} iconTone="blue"/>
+        <Metric label="Index coverage" value="92%" detail="Example coverage" icon={Layers3} iconTone="violet"/>
+        <Metric label="Optimization findings" value="6" detail="2 high priority" icon={Lightbulb} tone="warning" iconTone="amber"/>
       </section>
       <div className="dashboard-grid activity-grid">
         <WorkloadPanel/>
@@ -181,11 +181,11 @@ export default function Overview() {
       </div>
       <div className="dashboard-grid lower-grid">
         <Card className="findings-card">
-          <SectionHeader title="Optimization opportunities" subtitle="Example findings to review" action={<Link className="text-link" to="/recommendations">View all <ArrowRight size={14}/></Link>}/>
+          <SectionHeader title="Optimization opportunities" subtitle="Example findings to review" icon={Lightbulb} iconTone="amber" action={<Link className="text-link" to="/recommendations">View all <ArrowRight size={14}/></Link>}/>
           <div className="finding-list">
             {findings.map(f => (
               <Link to="/recommendations" key={f.title} className="finding">
-                <span className={`finding-icon ${f.tone}`}><f.icon size={17}/></span>
+                <IconTile icon={f.icon} tone={f.iconTone}/>
                 <div><strong>{f.title}</strong><span>{f.detail}</span></div>
                 <Badge tone={f.tone}>{f.priority}</Badge><ChevronRight size={16}/>
               </Link>

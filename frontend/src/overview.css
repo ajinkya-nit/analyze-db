@@ -49,21 +49,6 @@
   margin-bottom: 10px;
 }
 
-.action-icon, .metric-icon {
-  flex-shrink: 0;
-  width: 33px;
-  height: 33px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-}
-
-.icon-green { color: var(--success); background: var(--success-soft); }
-.icon-blue { color: var(--info); background: var(--info-soft); }
-.icon-violet { color: #7654b0; background: #f0eafb; }
-.icon-amber { color: var(--warning); background: var(--warning-soft); }
-:root[data-theme='dark'] .icon-violet { color: #c1a7f0; background: #3d3254; }
-
 .action-arrow {
   color: var(--muted);
 }
@@ -292,7 +277,6 @@
   font-family: var(--font-mono);
 }
 
-.table-name svg { color: var(--muted); }
 .data-table .number { font-variant-numeric: tabular-nums; text-align: right; }
 .data-table th:nth-child(2), .data-table th:nth-child(3) { text-align: right; }
 
@@ -384,8 +368,7 @@
   .quick-action strong { font-size: 11px; }
   .quick-action p { font-size: 10px; }
   .metric { gap: 6px; padding:0 8px; align-items: flex-start; }
-  .metric-icon { width: 28px; height: 28px; }
-  .metric-icon svg { width: 16px; height: 16px; }
+  .metric > .icon-tile { --tile-size:28px; --tile-glyph:16px; }
   .metric-label { font-size: 10px; }
   .metric strong { font-size: 19px; }
   .sample-help { display: none; }
