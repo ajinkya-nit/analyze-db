@@ -278,7 +278,6 @@
 }
 
 .data-table .number { font-variant-numeric: tabular-nums; text-align: right; }
-.data-table th:nth-child(2), .data-table th:nth-child(3) { text-align: right; }
 
 .schema-summary {
   display: flex;
