@@ -1,4 +1,5 @@
 import workloadRoutes from './workload.routes.js';
+import queryExecutionRoutes from './query-execution.routes.js';
 import express from 'express';
 
 import { requireAuth } from '../middleware/auth.middleware.js';
@@ -189,6 +190,12 @@ router.post(
   validateUuidParams('projectId', 'connectionId'),
   validateRequest(validateQueryPerformanceRequest),
   analyzeQuery
+);
+
+router.use(
+  '/projects/:projectId/connections/:connectionId',
+  validateUuidParams('projectId', 'connectionId'),
+  queryExecutionRoutes
 );
 
 router.use(

@@ -11,6 +11,7 @@ const SAFE_CONNECTION_COLUMNS = `
   database_name,
   username,
   connection_status,
+  allow_index_creation,
   last_tested_at,
   created_at,
   updated_at
@@ -71,6 +72,16 @@ export async function findDatabaseConnectionById(
     [connectionId, projectId]
   );
 
+  return result.rows[0] ?? null;
+}
+
+export async function updateIndexCreationPolicy(connectionId, projectId, enabled) {
+  const result = await postgresPool.query(
+    `UPDATE database_connections SET allow_index_creation=$3, updated_at=NOW()
+     WHERE id=$1 AND project_id=$2 AND engine='mysql'
+     RETURNING ${SAFE_CONNECTION_COLUMNS}`,
+    [connectionId, projectId, enabled]
+  );
   return result.rows[0] ?? null;
 }
 

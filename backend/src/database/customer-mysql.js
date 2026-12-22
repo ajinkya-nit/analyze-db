@@ -50,6 +50,7 @@ export async function openCustomerDatabase({
   user,
   password,
   database,
+  idleTimeoutMs = 10000,
 }) {
   if (active >= 10)
     throw new ApiError(503, 'Database connection limit reached.');
@@ -70,7 +71,7 @@ export async function openCustomerDatabase({
       database,
       stream: () => {
         socket = connect({ host: address, port });
-        socket.setTimeout(10000, () =>
+        socket.setTimeout(idleTimeoutMs, () =>
           socket.destroy(
             Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT' })
           )
