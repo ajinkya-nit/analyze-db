@@ -6,6 +6,16 @@
  * This adapter does not manage credentials or store metadata.
  */
 
+export async function useFreshTableStatistics(connection) {
+  try {
+    // Only affects this session. MySQL 8 otherwise caches row counts and
+    // cardinality for up to 24 hours, including after schema discovery.
+    await connection.query('SET SESSION information_schema_stats_expiry = 0');
+  } catch (error) {
+    if (error.code !== 'ER_UNKNOWN_SYSTEM_VARIABLE') throw error;
+  }
+}
+
 /**
  * Discover all tables and views in the specified MySQL database.
  *

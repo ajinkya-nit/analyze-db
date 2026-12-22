@@ -2,7 +2,7 @@ import { ownedCustomer, connectSavedCustomer } from './customer-operation.servic
 import { updateIndexCreationPolicy, findDatabaseConnectionById } from '../repositories/database-connection.repository.js';
 import { findSchemaMetadataByConnectionId } from '../repositories/schema-metadata.repository.js';
 import { findIndexOperation, startIndexOperation, finishIndexOperation, listIndexOperations } from '../repositories/index-operation.repository.js';
-import { discoverSchemaObjects, discoverTableColumns, discoverTableIndexes, discoverTableColumnStatistics } from '../database/adapters/mysql-schema.adapter.js';
+import { useFreshTableStatistics, discoverSchemaObjects, discoverTableColumns, discoverTableIndexes, discoverTableColumnStatistics } from '../database/adapters/mysql-schema.adapter.js';
 import { explainSelectQuery } from '../database/adapters/mysql-query-plan.adapter.js';
 import { analyzeQueryExecutionPlan } from './query-plan-analysis.service.js';
 import { analyzeAdvancedQuery } from './advanced-query-intelligence.service.js';
@@ -69,6 +69,7 @@ async function verifiedCandidate(db, connection, sql, requested) {
     item.object_name === requested.tableName && item.object_type === 'table');
   if (!oldTarget) throw new ApiError(409, 'Discover the schema and analyze the query before applying an index.');
 
+  await useFreshTableStatistics(db);
   const live = (await discoverSchemaObjects(db, connection.database_name))
     .find(object => object.objectName === requested.tableName && object.objectType === 'table');
   if (!live || live.engine !== 'InnoDB') throw new ApiError(409, 'Online index creation requires an existing InnoDB table.');
@@ -91,7 +92,17 @@ async function verifiedCandidate(db, connection, sql, requested) {
     advancedAnalysis, schemaMetadata: freshMetadata, executionPlan: plan,
   }));
   const candidate = matchCurrentCandidate(candidates, requested, connection.database_name);
-  if (!candidate) throw new ApiError(409, 'The live recommendation has changed or is already covered. Discover the schema and analyze the query again.');
+  if (!candidate) {
+    const current = candidates.find(item => item.tableName === requested.tableName && sameList(item.columns, requested.columns));
+    logger.info({
+      connectionId: connection.id,
+      estimatedRows: live.estimatedRows,
+      currentCoverage: current?.existingIndexCoverage?.status,
+      currentScore: current?.score,
+      recommended: current?.isRecommendedForReview,
+    }, 'Live index recommendation no longer matches');
+    throw new ApiError(409, 'The live recommendation has changed or is already covered. Discover the schema and analyze the query again.');
+  }
   return candidate;
 }
 

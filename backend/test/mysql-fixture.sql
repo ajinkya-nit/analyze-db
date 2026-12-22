@@ -3,6 +3,7 @@ CREATE TABLE customers (id INT PRIMARY KEY, email_verified TINYINT NOT NULL, cre
 INSERT INTO customers
 WITH RECURSIVE ids(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM ids WHERE n<999)
 SELECT n, MOD(n,100)=11, NOW() FROM ids;
+ANALYZE TABLE customers;
 ANALYZE TABLE customers UPDATE HISTOGRAM ON email_verified;
 SET @create_reader = CONCAT('CREATE USER ''reader''@''%'' IDENTIFIED BY ',QUOTE(@fixture_password));
 PREPARE create_reader FROM @create_reader;

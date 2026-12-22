@@ -172,6 +172,7 @@ test(
     assert.equal(Number(count.rows[0][0]), 1000);
     const sql = 'SELECT * FROM customers WHERE email_verified = 1';
     const readCandidate = (await request(analyze, { sql })).indexRecommendations.candidates[0];
+    assert.equal(readCandidate.isRecommendedForReview, true, JSON.stringify(readCandidate.warnings));
     const operationInput = candidate => ({
       requestId: randomUUID(), confirmed: true, sql,
       candidate: {tableName: candidate.tableName, indexName: candidate.indexName, columns: candidate.columns, directions: candidate.directions},
