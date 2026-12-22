@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 const user = { id:'user-1', name:'Test Developer', email:'developer@example.com' };
 const project = { id:'project-1', name:'Store', description:'Store database' };
-const connection = { id:'mysql-1', project_id:project.id, name:'Reporting', engine:'mysql', host:'127.0.0.1', port:3306, database_name:'shop', username:'reader', connection_status:'connected', last_tested_at:'2026-01-01T10:00:00Z' };
+const connection = { id:'mysql-1', project_id:project.id, name:'Reporting', engine:'mysql', host:'127.0.0.1', port:3306, database_name:'shop', username:'reader', connection_status:'connected', last_tested_at:'2026-01-01T10:00:00Z', allow_index_creation:false };
 const schema = [
   { id:'o1', schema_name:'shop', object_name:'customers', object_type:'table', metadata:{columns:[{columnName:'id',dataType:'int',isPrimaryKey:true,isNullable:false,position:1}],indexes:[{indexName:'PRIMARY',indexType:'BTREE',isPrimary:true,isUnique:true,columns:[{columnName:'id',position:1}]}],foreignKeys:[],tableDetails:{estimatedRows:25}} },
   { id:'o2', schema_name:'shop', object_name:'orders', object_type:'table', metadata:{columns:[{columnName:'customer_id',dataType:'int',position:1}],indexes:[],foreignKeys:[{constraintName:'fk_customer',columnName:'customer_id',referencedSchema:'shop',referencedTable:'customers',referencedColumn:'id',position:1}],tableDetails:{estimatedRows:300}} },
@@ -17,6 +17,7 @@ export async function mockApi(page: Page, signedIn = true, seeded = true) {
   let projects = seeded ? [project] : [];
   let connections = seeded ? [connection] : [];
   let samples = 2;
+  const operations: unknown[] = [];
   const requests: string[] = [];
   await page.route('**/api/**', async route => {
     const request = route.request();
@@ -47,6 +48,19 @@ export async function mockApi(page: Page, signedIn = true, seeded = true) {
       connections = [...connections,created]; return respond(created,201);
     }
     if (path.endsWith('/test')) return respond({connected:true});
+    if (path.endsWith('/index-policy')) {
+      const id = path.split('/').at(-2);
+      connections = connections.map(item => item.id === id ? {...item, allow_index_creation:request.postDataJSON().enabled} : item);
+      return respond(connections.find(item => item.id === id));
+    }
+    if (path.endsWith('/index-operations')) {
+      if (method === 'GET') return respond(operations);
+      const {candidate, requestId} = request.postDataJSON();
+      const operation = {id:requestId, table_name:candidate.tableName, index_name:candidate.indexName, index_sql:'CREATE INDEX idx_orders_customer_id ON orders(customer_id) ALGORITHM=INPLACE LOCK=NONE', status:'applied', message:'MySQL confirmed that the index was created.', started_at:new Date().toISOString(), finished_at:new Date().toISOString()};
+      operations.push(operation);
+      return respond({operation,schemaRefreshed:true,replayed:false});
+    }
+    if (path.endsWith('/query-performance/execute')) return respond({columns:['customer_id'], rows:[[1]], returnedRows:1, truncated:false, durationMs:3, maxRows:500, cellPreviewLimit:4000});
     if (/\/connections\/[^/]+$/.test(path) && method === 'DELETE') { connections = connections.filter(item => item.id !== path.split('/').at(-1)); return respond(null); }
     if (path.endsWith('/schema/discover')) return respond({objectCount:2});
     if (path.endsWith('/schema/summary')) return respond({objectCount:2,tableCount:2,viewCount:0,columnCount:2,indexCount:1,relationshipCount:1,insights:[]});
@@ -57,7 +71,7 @@ export async function mockApi(page: Page, signedIn = true, seeded = true) {
     if (path.endsWith('/schema')) return respond(schema);
     if (path.endsWith('/query-performance/analyze')) {
       if (!request.postDataJSON().sql.toUpperCase().startsWith('SELECT')) return route.fulfill({status:400,json:{message:'Only SELECT queries are allowed.'}});
-      return respond(analysis);
+      return respond({...analysis,indexRecommendations: operations.length ? {candidateCount:0,recommendedCount:0,candidates:[]} : {...analysis.indexRecommendations,candidates:analysis.indexRecommendations.candidates.map(candidate => ({...candidate,directions:['ASC']}))}});
     }
     if (path.endsWith('/workload/collect')) { samples++; return respond({digestCount:1},201); }
     if (path.endsWith('/workload')) return respond({...workload,sampleCount:samples});

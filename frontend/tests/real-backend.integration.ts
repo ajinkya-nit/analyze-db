@@ -31,9 +31,9 @@ test('real browser workflow with MySQL and PostgreSQL fixtures', async ({ page }
   await page.getByRole('button',{name:'Add connection'}).click();
   await page.getByLabel('Connection name').fill('MySQL fixture');
   await page.getByLabel('Hostname').fill('127.0.0.1');
-  await page.getByLabel('Port',{exact:true}).fill('53385');
+  await page.getByLabel('Port',{exact:true}).fill(process.env.TEST_MYSQL_PORT ?? '53385');
   await page.getByLabel('Database name').fill('adb_fixture');
-  await page.getByLabel('Username').fill('reader');
+  await page.getByLabel('Username').fill('optimizer');
   await page.getByLabel('Password').fill(mysqlPassword);
   await page.getByRole('button',{name:'Test connection'}).click();
   await expect(page.getByText('Connection verified successfully.')).toBeVisible({timeout:15000});
@@ -51,6 +51,9 @@ test('real browser workflow with MySQL and PostgreSQL fixtures', async ({ page }
   await expect(page.getByText('No structural changes detected.')).toBeVisible();
   await nav.getByRole('link',{name:'SQL analyzer'}).click();
   await page.getByLabel('SQL query').fill('SELECT * FROM customers c WHERE email_verified = 1');
+  await page.getByRole('button',{name:'Run SELECT'}).click();
+  await expect(page.getByRole('heading',{name:'Query results'})).toBeVisible({timeout:15000});
+  await expect(page.getByText(/10 rows ·/)).toBeVisible();
   await page.getByRole('button',{name:'Analyze query'}).click();
   await expect(page.getByRole('heading',{name:'Table access plan'})).toBeVisible({timeout:15000});
   await page.screenshot({path:testInfo.outputPath('sql-live.png'),fullPage:true});
@@ -70,11 +73,22 @@ test('real browser workflow with MySQL and PostgreSQL fixtures', async ({ page }
   await page.screenshot({path:testInfo.outputPath('dashboard-live.png'),fullPage:true});
 
   await nav.getByRole('link',{name:'Connections'}).click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button',{name:'Enable',exact:true}).click();
+  await expect(page.getByText('Reviewed index creation enabled.')).toBeVisible();
+  await nav.getByRole('link',{name:'Recommendations'}).click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button',{name:'Apply index'}).click();
+  await expect(page.getByRole('cell',{name:'Applied',exact:true})).toBeVisible({timeout:30000});
+  await expect(page.getByRole('button',{name:'Apply index'})).toHaveCount(0);
+  await page.screenshot({path:testInfo.outputPath('index-applied-live.png'),fullPage:true});
+
+  await nav.getByRole('link',{name:'Connections'}).click();
   await page.getByRole('button',{name:'Add connection'}).click();
   await page.getByLabel('Connection name').fill('PostgreSQL fixture');
   await page.getByLabel('Database engine').selectOption('postgresql');
   await page.getByLabel('Hostname').fill('127.0.0.1');
-  await page.getByLabel('Port',{exact:true}).fill('55875');
+  await page.getByLabel('Port',{exact:true}).fill(process.env.PGPORT ?? '55875');
   await page.getByLabel('Database name').fill('adb_customer');
   await page.getByLabel('Username').fill('adbtest');
   await page.getByLabel('Password').fill(postgresPassword);
@@ -91,6 +105,8 @@ test('real browser workflow with MySQL and PostgreSQL fixtures', async ({ page }
   await expect(page.getByLabel('SQL query')).toBeVisible();
   await expect(page.getByRole('button',{name:'Analyze query'})).toBeDisabled();
   await page.getByLabel('SQL query').fill('SELECT * FROM child WHERE parent_id=1');
+  await page.getByRole('button',{name:'Run SELECT'}).click();
+  await expect(page.getByRole('heading',{name:'Query results'})).toBeVisible({timeout:15000});
   await page.getByRole('button',{name:'Analyze query'}).click();
   await expect(page.getByRole('cell',{name:'child',exact:true})).toBeVisible({timeout:15000});
   await nav.getByRole('link',{name:'Workload analytics'}).click();

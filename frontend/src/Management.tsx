@@ -116,6 +116,16 @@ export function ConnectionsPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const navigate = useNavigate();
+  async function toggleIndexPolicy(connection: Connection) {
+    const enabled = !connection.allow_index_creation;
+    if (enabled && !window.confirm(`Enable reviewed index creation for "${connection.name}"? AnalyzeDB can create recommended indexes after confirmation if the MySQL account has INDEX permission.`)) return;
+    setPending(connection.id); setMessage(''); setError('');
+    try {
+      await getData<Connection>(`${workspace.projectPath}/connections/${connection.id}/index-policy`, json('PATCH', { enabled }));
+      setMessage(enabled ? 'Reviewed index creation enabled.' : 'Reviewed index creation disabled.');
+    } catch (error) { setError(errorMessage(error)); }
+    finally { await workspace.refreshConnections(); setPending(null); }
+  }
   async function run(connection: Connection, action: 'test' | 'delete') {
     if (action === 'delete' && !window.confirm(`Remove "${connection.name}" and its saved metadata and workload history?`)) return;
     setPending(connection.id); setMessage(''); setError('');
@@ -139,6 +149,7 @@ export function ConnectionsPage() {
           { title: 'Host', render: row => <code>{row.host}:{row.port}</code> },
           { title: 'Status', render: row => <Badge tone={row.connection_status === 'connected' ? 'success' : row.connection_status === 'failed' ? 'danger' : 'neutral'}>{row.connection_status}</Badge> },
           { title: 'Last tested', render: row => date(row.last_tested_at) },
+          { title: 'Index creation', render: row => row.engine === 'mysql' ? <div className="table-actions"><Badge tone={row.allow_index_creation ? 'success' : 'neutral'}>{row.allow_index_creation ? 'Enabled' : 'Disabled'}</Badge><Button variant="secondary" disabled={!!pending} onClick={() => void toggleIndexPolicy(row)}>{row.allow_index_creation ? 'Disable' : 'Enable'}</Button></div> : '—' },
           { title: 'Actions', render: row => <div className="table-actions"><Button variant="secondary" onClick={() => { workspace.selectConnection(row.id); navigate('/schema'); }}>Explore</Button><Button variant="ghost" disabled={!!pending} onClick={() => void run(row, 'test')}>{pending === row.id ? 'Working…' : 'Test'}</Button><Button variant="ghost" aria-label={`Delete ${row.name}`} disabled={!!pending} onClick={() => void run(row, 'delete')}><Trash2 size={15}/></Button></div> },
         ]}/>
       </Card>}

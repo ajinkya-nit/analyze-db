@@ -33,10 +33,11 @@ Set VITE_API_URL in the frontend environment only when a separate API origin is 
 2. Save a MySQL or PostgreSQL connection using a dedicated read-only user. Configure the server-side customer allowlist before testing it.
 3. Open Schema explorer and discover metadata. Discover again to create another snapshot for comparison.
 4. Use Relationships to inspect the interactive foreign-key graph and Schema history to compare snapshots.
-5. Open SQL analyzer, enter a supported SELECT, and request an execution plan. The SQL editor offers syntax highlighting and autocomplete from discovered schema metadata. View the latest plan and index candidates on their separate pages.
-6. Collect at least two MySQL workload samples around real application activity. Workload analytics and Database health display recorded evidence, estimates and recommendations.
+5. Open SQL analyzer, enter a supported SELECT, and choose Run SELECT for a result preview or Analyze query for an execution plan. The SQL editor offers syntax highlighting and autocomplete from discovered schema metadata.
+6. For MySQL, configure an account with INDEX permission on approved tables, then enable index creation in Connections. Open Recommendations, review an eligible candidate and confirm Apply index. The operation history records the outcome, and successful creation refreshes schema and plan evidence.
+7. Collect at least two MySQL workload samples around real application activity. Workload analytics and Database health display recorded evidence, estimates and recommendations.
 
-Project selection and database selection persist per account. Query-analysis results belong to the selected connection and remain in browser memory during the current session. The API retains schema snapshots and workload samples. PostgreSQL supports schema and plan analysis. MySQL-specific workload collection and index scoring are disabled or explained for PostgreSQL. Recommendations are advisory. No DDL is executed by the UI.
+Project selection and database selection persist per account. Query-analysis results belong to the selected connection and remain in browser memory during the current session. The API retains schema snapshots, workload samples and index operation history. PostgreSQL supports schema discovery, SELECT execution and plan analysis. MySQL-specific workload collection, index scoring and reviewed index creation are disabled or explained for PostgreSQL.
 
 ## Implemented routes
 
@@ -45,14 +46,14 @@ Project selection and database selection persist per account. Query-analysis res
 | /login and /register | Better Auth cookie-based authentication |
 | / | Live database dashboard |
 | /projects | Create, edit and delete projects |
-| /connections | Test, add, select and remove database connections |
+| /connections | Test, add, select and remove database connections; enable reviewed MySQL index creation |
 | /schema | Discover metadata, search objects and explore columns, indexes and relationships |
 | /relationships | Interactive relationship graph and relationship details |
 | /history | List and compare saved schema snapshots |
-| /sql | SQL editor with dialect highlighting, autocomplete and EXPLAIN analysis |
+| /sql | SQL editor with autocomplete, bounded SELECT results and EXPLAIN analysis |
 | /plans | Latest execution plan with table access and findings |
-| /indexes | Index intelligence and coverage by table |
-| /recommendations | Ranked advisory index candidates, selectivity, evidence and copyable SQL |
+| /indexes | Index intelligence, coverage by table and index operation history |
+| /recommendations | Ranked index candidates, evidence, copyable SQL and confirmed index creation |
 | /workload | MySQL workload capture, digest statistics and trends |
 | /health | Health score, findings, growth and limitations |
 | /settings | Account, sign-out and theme |

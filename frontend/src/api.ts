@@ -50,7 +50,19 @@ export type Connection = {
   id: string; project_id: string; name: string; engine: 'mysql' | 'postgresql';
   host: string; port: number; database_name: string; username: string;
   connection_status: string; last_tested_at: string | null;
+  allow_index_creation: boolean;
 };
+
+export type QueryResult = {
+  columns: string[]; rows: (string | number | boolean | null)[][];
+  returnedRows: number; truncated: boolean; maxRows: number; durationMs: number; cellPreviewLimit: number;
+};
+export type IndexOperation = {
+  id: string; table_name: string; index_name: string; index_sql: string;
+  status: 'running' | 'applied' | 'failed' | 'unknown';
+  message: string | null; started_at: string; finished_at: string | null;
+};
+export type IndexApplyResult = { operation: IndexOperation; schemaRefreshed: boolean; replayed: boolean };
 
 export type Column = {
   columnName: string; dataType: string; columnType?: string; isNullable?: boolean;

@@ -162,3 +162,13 @@ code { font-family: var(--font-mono); font-size: .92em; }
   .account-details { align-items: flex-start; flex-direction: column; }
   .auth-card { padding: 20px; }
 }
+.result-card .table-scroll {
+  max-height: 480px;
+  overflow: auto;
+}
+.result-card .result-cell {
+  display: block;
+  max-width: 420px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
