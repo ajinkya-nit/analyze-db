@@ -61,9 +61,9 @@ test(
     await once(server, 'listening');
     const base = 'http://127.0.0.1:53895/api';
     let cookie = '';
-    async function request(path, body, status = 200) {
+    async function request(path, body, status = 200, method = body ? 'POST' : 'GET') {
       const response = await fetch(base + path, {
-        method: body ? 'POST' : 'GET',
+        method,
         headers: {
           'content-type': 'application/json',
           cookie,
@@ -104,6 +104,8 @@ test(
     };
     const saved = await request(root, { ...target, name: 'fixture' }, 201);
     assert.equal(saved.password_encrypted, undefined);
+  assert.equal(saved.connection_status, 'connected');
+  assert.ok(saved.last_tested_at);
     const url = root + '/' + saved.id;
     await request(url + '/schema/discover', {});
     await request(url + '/schema/discover', {});
@@ -152,6 +154,53 @@ test(
     const health = await request(url + '/optimization');
     assert.equal(health.tableGrowth[0].estimatedRowChange, 0);
     assert.equal(health.sampleCount, 2);
+    const execution = await request(url + '/query-performance/execute', { sql: 'SELECT id, id FROM customers ORDER BY id' });
+    assert.deepEqual(execution.columns, ['id', 'id']);
+    assert.deepEqual(execution.rows[0], [0, 0]);
+    assert.equal(execution.returnedRows, 500);
+    assert.equal(execution.truncated, true);
+    await request(url + '/query-performance/execute', { sql: 'DELETE FROM customers' }, 400);
+    await request(url + '/query-performance/execute', { sql: 'SELECT SLEEP(1)' }, 400);
+    await request(url + '/query-performance/execute', { sql: 'SELECT * FROM mysql.user' }, 400);
+    await request(url + '/query-performance/execute', { sql: 'SELECT id FROM customers UNION SELECT user FROM mysql.user' }, 400);
+    await request(url + '/query-performance/execute', { sql: 'SELECT my_custom_function()' }, 400);
+    const empty = await request(url + '/query-performance/execute', { sql: 'SELECT id FROM customers WHERE id < 0' });
+    assert.deepEqual(empty.columns, ['id']);
+    assert.equal(empty.returnedRows, 0);
+    assert.equal(empty.truncated, false);
+    const count = await request(url + '/query-performance/execute', { sql: 'SELECT COUNT(*) AS total FROM customers' });
+    assert.equal(Number(count.rows[0][0]), 1000);
+    const sql = 'SELECT * FROM customers WHERE email_verified = 1';
+    const readCandidate = (await request(analyze, { sql })).indexRecommendations.candidates[0];
+    assert.equal(readCandidate.isRecommendedForReview, true, JSON.stringify(readCandidate.warnings));
+    const operationInput = candidate => ({
+      requestId: randomUUID(), confirmed: true, sql,
+      candidate: {tableName: candidate.tableName, indexName: candidate.indexName, columns: candidate.columns, directions: candidate.directions},
+    });
+    assert.equal(saved.allow_index_creation, false);
+    await request(url + '/index-operations', operationInput(readCandidate), 403);
+    await request(url + '/index-policy', { enabled: true }, 200, 'PATCH');
+    const denied = await request(url + '/index-operations', operationInput(readCandidate));
+    assert.equal(denied.operation.status, 'failed');
+    const optimizer = await request(root, { ...target, username: 'optimizer', name: 'optimizer fixture' }, 201);
+    const optimizerUrl = root + '/' + optimizer.id;
+    await request(optimizerUrl + '/index-policy', { enabled: true }, 200, 'PATCH');
+    await request(optimizerUrl + '/schema/discover', {});
+    const recommendation = (await request(optimizerUrl + '/query-performance/analyze', { sql })).indexRecommendations.candidates[0];
+    assert.equal(recommendation.isRecommendedForReview, true);
+    const input = operationInput(recommendation);
+    await request(optimizerUrl + '/index-operations', { ...input, confirmed: false }, 400);
+    const applied = await request(optimizerUrl + '/index-operations', input);
+    assert.equal(applied.operation.status, 'applied', applied.operation.message);
+    assert.equal(applied.schemaRefreshed, true);
+    const replay = await request(optimizerUrl + '/index-operations', input);
+    assert.equal(replay.replayed, true);
+    const history = await request(optimizerUrl + '/index-operations');
+    assert.equal(history.length, 1);
+    assert.equal(history[0].status, 'applied');
+    await request(optimizerUrl + '/index-operations', operationInput(recommendation), 409);
+    const newPlan = await request(optimizerUrl + '/query-performance/analyze', { sql });
+    assert.equal(newPlan.executionPlan.tableAccesses[0].chosenKey, recommendation.indexName);
     const pg = await request(
       root,
       {
@@ -173,9 +222,14 @@ test(
       sql: 'SELECT * FROM child WHERE parent_id=1',
     });
     assert.equal(plan.executionPlan.tableAccesses[0].tableName, 'child');
+    const pgResult = await request(pgUrl + '/query-performance/execute', { sql: 'SELECT COUNT(*) AS total FROM child' });
+    assert.deepEqual(pgResult.columns, ['total']);
+    assert.equal(pgResult.returnedRows, 1);
     await request(pgUrl + '/workload/collect', {}, 400);
     await register();
     await request(url + '/optimization', undefined, 404);
     await request(url + '/workload/collect', {}, 404);
+    await request(url + '/query-performance/execute', { sql }, 404);
+    await request(optimizerUrl + '/index-operations', undefined, 404);
   }
 );

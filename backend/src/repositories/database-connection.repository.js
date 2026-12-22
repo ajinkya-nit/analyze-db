@@ -11,6 +11,7 @@ const SAFE_CONNECTION_COLUMNS = `
   database_name,
   username,
   connection_status,
+  allow_index_creation,
   last_tested_at,
   created_at,
   updated_at
@@ -25,6 +26,7 @@ export async function createDatabaseConnection({
   databaseName,
   username,
   passwordEncrypted,
+  verified = false,
 }) {
   const result = await postgresPool.query(
     `INSERT INTO database_connections (
@@ -35,9 +37,13 @@ export async function createDatabaseConnection({
       port,
       database_name,
       username,
-      password_encrypted
+      password_encrypted,
+      connection_status,
+      last_tested_at
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+      CASE WHEN $9::boolean THEN 'connected' ELSE 'pending' END,
+      CASE WHEN $9::boolean THEN NOW() ELSE NULL END)
     RETURNING ${SAFE_CONNECTION_COLUMNS}`,
     [
       projectId,
@@ -48,6 +54,7 @@ export async function createDatabaseConnection({
       databaseName,
       username,
       passwordEncrypted,
+      verified,
     ]
   );
 
@@ -65,6 +72,16 @@ export async function findDatabaseConnectionById(
     [connectionId, projectId]
   );
 
+  return result.rows[0] ?? null;
+}
+
+export async function updateIndexCreationPolicy(connectionId, projectId, enabled) {
+  const result = await postgresPool.query(
+    `UPDATE database_connections SET allow_index_creation=$3, updated_at=NOW()
+     WHERE id=$1 AND project_id=$2 AND engine='mysql'
+     RETURNING ${SAFE_CONNECTION_COLUMNS}`,
+    [connectionId, projectId, enabled]
+  );
   return result.rows[0] ?? null;
 }
 

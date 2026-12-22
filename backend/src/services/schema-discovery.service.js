@@ -11,6 +11,7 @@ import * as connectionRepository from '../repositories/database-connection.repos
 import * as schemaMetadataRepository from '../repositories/schema-metadata.repository.js';
 
 import {
+  useFreshTableStatistics,
   discoverSchemaObjects,
   discoverTableColumns,
   discoverPrimaryKeys,
@@ -91,6 +92,7 @@ export async function discoverAndSaveSchema(
         objects:objects.map(item=>({schemaName:item.schema_name,objectName:item.object_name,objectType:item.object_type}))};
     }
 
+    await useFreshTableStatistics(externalConnection);
     const schemaObjects = await discoverSchemaObjects(
       externalConnection,
       connection.database_name
