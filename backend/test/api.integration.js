@@ -201,6 +201,20 @@ test(
     await request(optimizerUrl + '/index-operations', operationInput(recommendation), 409);
     const newPlan = await request(optimizerUrl + '/query-performance/analyze', { sql });
     assert.equal(newPlan.executionPlan.tableAccesses[0].chosenKey, recommendation.indexName);
+    const plans = await request(optimizerUrl + '/query-performance/history');
+    assert.equal(plans.length, 2);
+    assert.equal(plans[0].id, newPlan.historyId);
+    assert.equal(plans[0].query_id, plans[1].query_id);
+    assert.equal(plans[1].summary.tables[0].accessType, 'ALL');
+    assert.equal(plans[0].summary.tables[0].chosenKey, recommendation.indexName);
+    const privateSql = "SELECT 'private-literal' AS sample";
+    const privateResult = await request(url + '/query-performance/execute', { sql: privateSql });
+    const observations = await request(url + '/query-performance/history');
+    assert.equal(observations[0].id, privateResult.historyId);
+    assert.equal(observations[0].summary.returnedRows, 1);
+    assert.equal(observations[0].summary.kind, 'execution');
+    assert.ok(!JSON.stringify(observations).includes('private-literal'));
+    assert.notEqual(observations[1].query_id, plans[0].query_id);
     const pg = await request(
       root,
       {
@@ -231,5 +245,6 @@ test(
     await request(url + '/workload/collect', {}, 404);
     await request(url + '/query-performance/execute', { sql }, 404);
     await request(optimizerUrl + '/index-operations', undefined, 404);
+    await request(optimizerUrl + '/query-performance/history', undefined, 404);
   }
 );

@@ -51,7 +51,7 @@ Project selection and database selection persist per account. Query-analysis res
 | /relationships | Interactive relationship graph and relationship details |
 | /history | List and compare saved schema snapshots |
 | /sql | SQL editor with autocomplete, bounded SELECT results and EXPLAIN analysis |
-| /plans | Latest execution plan with table access and findings |
+| /plans | Latest execution plan, query history and comparisons of matching plans and SELECT timings |
 | /indexes | Index intelligence, coverage by table and index operation history |
 | /recommendations | Ranked index candidates, evidence, copyable SQL and confirmed index creation |
 | /workload | MySQL workload capture, digest statistics and trends |

@@ -49,6 +49,7 @@ function useWorkspaceState(user: User) {
     refreshProjects: () => client.invalidateQueries({ queryKey: [...root, 'projects'] }),
     refreshConnections: () => client.invalidateQueries({ queryKey: [...root, 'connections', project?.id] }),
     refreshDatabase: () => client.invalidateQueries({ queryKey: databaseKey }),
+    refreshHistory: () => client.invalidateQueries({ queryKey: [...databaseKey, '/query-performance/history'] }),
   };
 }
 

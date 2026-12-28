@@ -6,6 +6,7 @@ import { getData, json, type Analysis, type Candidate, type IndexReport, type Sc
 import { useDatabaseQuery, useWorkspace } from './workspace';
 import { Badge, Button, Card, PageTitle, SectionHeader } from './components/ui';
 import { IconTile } from './components/IconTile';
+import { QueryHistory } from './QueryHistory';
 import { DataTable, Empty, ErrorState, Findings, Limitations, Loading, Notice, StatGrid, date, errorMessage, label, number } from './components/data';
 
 function PlanPanel({ analysis }: { analysis: Analysis }) {
@@ -48,10 +49,14 @@ export function SQLPage({ theme }: { theme: 'light' | 'dark' }) {
   const schema = useDatabaseQuery<SchemaObject[]>('/schema');
   const analysis = useMutation({
     mutationFn: (statement: string) => getData<Analysis>(`${workspace.databasePath}/query-performance/analyze`, json('POST', { sql: statement })),
-    onSuccess: (result, statement) => workspace.saveAnalysis(statement, result),
+    onSuccess: (result, statement) => {
+      workspace.saveAnalysis(statement, result);
+      void workspace.refreshHistory();
+    },
   });
   const execution = useMutation({
     mutationFn: (statement: string) => getData<QueryResult>(`${workspace.databasePath}/query-performance/execute`, json('POST', { sql: statement })),
+    onSuccess: () => void workspace.refreshHistory(),
   });
   const busy = analysis.isPending || execution.isPending;
   const statement = sql.trim().replace(/;\s*$/, '');
@@ -72,6 +77,7 @@ export function SQLPage({ theme }: { theme: 'light' | 'dark' }) {
       </form>
       {analysis.error && <Notice tone="error">{errorMessage(analysis.error)}</Notice>}
       {execution.error && <Notice tone="error">{errorMessage(execution.error)}</Notice>}
+      {(execution.data?.historyId === null || analysis.data?.historyId === null) && <Notice>Query completed, but history could not be saved.</Notice>}
     </Card>
     {execution.isPending && <Loading message="Executing SELECT…"/>}
     {execution.data && <Card className="spaced-card result-card">
@@ -93,6 +99,7 @@ export function PlansPage() {
   return <>
     <div className="page-heading"><PageTitle title="Execution plans" description="Review optimizer table access, selected indexes and estimated rows." icon={GitBranch} iconTone="violet"/><Link className="button button-primary" to="/sql"><Code2 size={15}/> Analyze SQL</Link></div>
     {analysis ? <><Card className="form-card"><SectionHeader title="Analyzed query"/><pre className="code-block">{analysis.sql}</pre></Card><PlanPanel analysis={analysis.result}/></> : <Empty title="No execution plan yet" description="Analyze a SELECT query on the selected connection to inspect its plan." action={<Link className="button button-primary" to="/sql">Open SQL analyzer</Link>}/>}
+    <QueryHistory/>
   </>;
 }
 
@@ -156,6 +163,7 @@ export function RecommendationsPage() {
       try {
         const refreshed = await getData<Analysis>(`${workspace.databasePath}/query-performance/analyze`, json('POST', {sql}));
         workspace.saveAnalysis(sql, refreshed);
+        void workspace.refreshHistory();
       } catch { setRefreshWarning('Index created. Run the analysis again to refresh the recommendation.'); }
     },
     onError: () => void workspace.refreshDatabase(),

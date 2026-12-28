@@ -1,6 +1,7 @@
 import {
   analyzeQueryPerformance,
 } from '../services/query-performance.service.js';
+import { recordObservation } from '../services/query-history.service.js';
 
 export async function analyzeQuery(req, res) {
   const result = await analyzeQueryPerformance(
@@ -13,6 +14,6 @@ export async function analyzeQuery(req, res) {
   return res.status(200).json({
     success: true,
     message: 'Query performance analysis completed successfully.',
-    data: result,
+    data: await recordObservation(req.params.connectionId, req.body.sql, result),
   });
 }

@@ -23,7 +23,7 @@ Investigating a slow query often involves switching between a SQL client, execut
 | --- | --- |
 | **Workspace** | Organize database connections into projects, verify credentials, and switch between databases. |
 | **Schema intelligence** | Discover tables, views, columns, keys, indexes, and database statistics. Explore foreign-key relationships visually and compare numbered schema snapshots. |
-| **SQL analyzer** | Write queries with syntax highlighting and schema-aware autocomplete. Run supported SELECT statements, preview results, and inspect optimizer estimates with EXPLAIN. |
+| **SQL analyzer** | Run supported SELECT statements, preview results, and inspect optimizer estimates with EXPLAIN. Compare the latest 100 runs and plans per connection without saving raw SQL or result values. |
 | **Index intelligence** | Identify duplicate and redundant indexes, coverage gaps, and foreign-key indexing issues. |
 | **Index recommendations** | Review ranked MySQL index candidates, confidence, predicate selectivity, existing coverage, and suggested SQL. Confirm an eligible index creation in the app and track its outcome. |
 | **Workload analytics** | Capture MySQL Performance Schema counters on demand. Compare query frequency, cumulative execution time, rows examined, and observed index usage. |
@@ -268,7 +268,7 @@ The bundled demo is small and suitable for exploring the application. For realis
 2. **Discover** — load metadata in Schema explorer and inspect relationships, indexes, and schema history.
 3. **Analyze** — open SQL Analyzer, run a SELECT, and request an execution plan.
 4. **Optimize** — review recommended MySQL indexes and their evidence. Enable index creation for an authorized connection, then confirm an eligible recommendation.
-5. **Verify** — inspect the refreshed execution plan and index operation history.
+5. **Verify** — open Execution plans and compare the refreshed plan with the previous analysis of the same statement. Use Run SELECT again to compare elapsed times separately.
 6. **Monitor** — collect MySQL workload samples around database activity and review the latest health findings.
 
 Try this query against the bundled demo.

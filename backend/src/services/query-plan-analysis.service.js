@@ -51,6 +51,7 @@ function containsFlag(value, flag) {
 }
 
 function toNumber(value) {
+  if (value == null) return null;
   const number = Number(value);
 
   return Number.isFinite(number) ? number : null;

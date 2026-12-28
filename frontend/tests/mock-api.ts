@@ -18,6 +18,7 @@ export async function mockApi(page: Page, signedIn = true, seeded = true) {
   let connections = seeded ? [connection] : [];
   let samples = 2;
   const operations: unknown[] = [];
+  const observations: unknown[] = [];
   const requests: string[] = [];
   await page.route('**/api/**', async route => {
     const request = route.request();
@@ -60,7 +61,13 @@ export async function mockApi(page: Page, signedIn = true, seeded = true) {
       operations.push(operation);
       return respond({operation,schemaRefreshed:true,replayed:false});
     }
-    if (path.endsWith('/query-performance/execute')) return respond({columns:['customer_id'], rows:[[1]], returnedRows:1, truncated:false, durationMs:3, maxRows:500, cellPreviewLimit:4000});
+    if (path.endsWith('/query-performance/history')) return respond(observations);
+    if (path.endsWith('/query-performance/execute')) {
+      const id = String(observations.length + 1);
+      const summary = {kind:'execution', returnedRows:1, truncated:false, durationMs:3};
+      observations.unshift({id, query_id:'abc123', captured_at:new Date().toISOString(), summary});
+      return respond({...summary,historyId:id,columns:['customer_id'], rows:[[1]], maxRows:500, cellPreviewLimit:4000});
+    }
     if (/\/connections\/[^/]+$/.test(path) && method === 'DELETE') { connections = connections.filter(item => item.id !== path.split('/').at(-1)); return respond(null); }
     if (path.endsWith('/schema/discover')) return respond({objectCount:2});
     if (path.endsWith('/schema/summary')) return respond({objectCount:2,tableCount:2,viewCount:0,columnCount:2,indexCount:1,relationshipCount:1,insights:[]});
@@ -71,7 +78,10 @@ export async function mockApi(page: Page, signedIn = true, seeded = true) {
     if (path.endsWith('/schema')) return respond(schema);
     if (path.endsWith('/query-performance/analyze')) {
       if (!request.postDataJSON().sql.toUpperCase().startsWith('SELECT')) return route.fulfill({status:400,json:{message:'Only SELECT queries are allowed.'}});
-      return respond({...analysis,indexRecommendations: operations.length ? {candidateCount:0,recommendedCount:0,candidates:[]} : {...analysis.indexRecommendations,candidates:analysis.indexRecommendations.candidates.map(candidate => ({...candidate,directions:['ASC']}))}});
+      const id = String(observations.length + 1);
+      const tables = operations.length ? [{tableName:'orders',accessType:'ref',estimatedRows:3,chosenKey:'idx_orders_customer_id'}] : analysis.executionPlan.tableAccesses;
+      observations.unshift({id,query_id:'abc123',captured_at:new Date().toISOString(),summary:{kind:'plan',tables}});
+      return respond({...analysis,historyId:id,executionPlan:{...analysis.executionPlan,tableAccesses:tables},indexRecommendations: operations.length ? {candidateCount:0,recommendedCount:0,candidates:[]} : {...analysis.indexRecommendations,candidates:analysis.indexRecommendations.candidates.map(candidate => ({...candidate,directions:['ASC']}))}});
     }
     if (path.endsWith('/workload/collect')) { samples++; return respond({digestCount:1},201); }
     if (path.endsWith('/workload')) return respond({...workload,sampleCount:samples});

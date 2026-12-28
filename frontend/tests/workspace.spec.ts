@@ -68,6 +68,11 @@ test('each intelligence page consumes scoped API data and SQL analysis persists 
   await expect(page.getByText('MySQL confirmed that the index was created.').first()).toBeVisible();
   await expect(page.getByRole('cell',{name:'Applied',exact:true})).toBeVisible();
   await expect(page.getByText('No matching candidates')).toBeVisible();
+  await nav.getByRole('link',{name:'Execution plans'}).click();
+  await expect(page.getByRole('heading',{name:'Query history'})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'-99%',exact:true})).toBeVisible();
+  await page.getByLabel('Compare a recorded query').selectOption('1');
+  await expect(page.getByRole('cell',{name:'3 ms',exact:true})).toBeVisible();
   await nav.getByRole('link',{name:'Index intelligence'}).click();
   await expect(page.getByText('Missing index coverage')).toBeVisible();
   await nav.getByRole('link',{name:'Workload analytics'}).click();

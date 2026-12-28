@@ -48,6 +48,7 @@ Engine defaults to `mysql`. Use `postgresql` for PostgreSQL. All paths below are
 | GET | /schema/index-intelligence | Inspect duplicates, prefixes and foreign key coverage |
 | POST | /query-performance/analyze | Analyze one supported SELECT using EXPLAIN |
 | POST | /query-performance/execute | Execute a supported SELECT in a read-only transaction |
+| GET | /query-performance/history | List the latest 100 plan and execution summaries for this connection |
 | PATCH | /index-policy | Enable or disable reviewed MySQL index creation with `{"enabled":true}` |
 | POST | /index-operations | Verify and apply a confirmed index recommendation |
 | GET | /index-operations | List the latest 100 index operations and outcomes |
@@ -62,6 +63,8 @@ Discover first. Send `{"sql":"SELECT * FROM customers c WHERE email_verified = 1
 MySQL returns `executionPlan`, `advancedIntelligence` and `indexRecommendations`. Check `isRecommendedForReview`, confidence, warnings and the score breakdown. The score weights selectivity 25%, predicate type 20%, existing coverage 20%, table size 15%, optimizer evidence 10% and compatibility 10%. The engine considers equality columns, join keys, ranges and sorting in that order. No DDL is returned for covered candidates, estimated tables under 100 rows, efficient point lookups, missing plan evidence or scores under 50. Verify key length, write cost and representative execution plans before changing indexes. Derived tables, CTEs and unions skip index inference. PostgreSQL supports public schema discovery and plan summaries. Its index scoring, workload collection and view dependency analysis are unavailable.
 
 ### Executing and applying
+
+Migration 007 adds query history. Each successful analysis stores only table names, access methods, chosen indexes and estimated rows. A successful run stores duration, returned row count and truncation status. A connection-scoped HMAC groups identical statements and parameters without storing query text or result values. Changing the auth secret starts a new set of comparison IDs. If recording fails, the response still includes the result with a null `historyId`.
 
 Send the same SELECT body to the execute endpoint. Results include ordered column names, arrays of row values, duration, returned row count and truncation status. Previews are limited to 500 rows, 1 MB of row data and 4,000 characters per cell. Execution uses a read-only transaction and a five-second database execution limit. The supported syntax and built-in functions are deliberately restricted.
 

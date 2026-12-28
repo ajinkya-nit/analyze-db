@@ -54,6 +54,7 @@ export type Connection = {
 };
 
 export type QueryResult = {
+  historyId?: string | null;
   columns: string[]; rows: (string | number | boolean | null)[][];
   returnedRows: number; truncated: boolean; maxRows: number; durationMs: number; cellPreviewLimit: number;
 };
@@ -110,11 +111,17 @@ export type Candidate = {
   reasons?: string[]; warnings?: string[]; limitations?: string[];
 };
 export type Analysis = {
+  historyId?: string | null;
   databaseEngine: string; databaseName: string; analysisMethod: string; queryExecuted: boolean;
   executionPlan: { tableCount: number; tableAccesses: PlanAccess[]; findingCount: number; findings: Finding[]; limitations?: string[]; operations?: { usesTemporaryTable: boolean; usesFilesort: boolean } };
   advancedIntelligence?: { queryFingerprint: string; findings: Finding[]; limitations: string[] };
   indexRecommendations: { candidateCount: number; recommendedCount: number; candidates: Candidate[] };
   limitations?: string[];
+};
+export type QueryObservation = {
+  id: string; query_id: string; captured_at: string;
+  summary: { kind: 'plan'; tables: PlanAccess[] } |
+    { kind: 'execution'; durationMs: number; returnedRows: number; truncated: boolean };
 };
 export type Snapshot = { id: string; snapshot_number: number | string; object_count: number | string; created_at: string };
 export type ChangeReport = { hasChanges: boolean; totalChanges: number; counts: Record<string, number>; objects: { added: Record<string, unknown>[]; removed: Record<string, unknown>[]; modified: Record<string, unknown>[] } };
