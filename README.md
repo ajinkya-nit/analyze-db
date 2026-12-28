@@ -118,6 +118,26 @@ analyze-db/
 └── docker-compose.yml         Optional sample MySQL database
 ```
 
+## Hosting
+
+The [full-stack Dockerfile](Dockerfile) builds the React application and serves it from Express on the same origin as the API. It applies pending migrations before starting. The [backend Dockerfile](backend/Dockerfile) remains available for API-only deployments.
+
+### Self-hosted Docker
+
+Create a separate `.env.hosted` file in the repository root. Set `PGPASSWORD`, `BETTER_AUTH_SECRET` and `DB_ENCRYPTION_KEY` to independent random 64-character hex values. Keep the encryption key stable. For the optional private MySQL demo also set `MYSQL_ROOT_PASSWORD` and `CUSTOMER_DB_ALLOW_LOCAL_PLAINTEXT=true`.
+
+```bash
+docker compose --env-file .env.hosted -f compose.hosted.yml --profile demo up -d --build
+```
+
+Open [localhost:3000](http://localhost:3000). The web service binds to loopback. PostgreSQL and MySQL use separate persistent volumes and private network addresses. The demo uses `demo:3306` and initializes the bundled sample on its first start. Create the reader account from step 6 below using `docker compose --env-file .env.hosted -f compose.hosted.yml exec demo mysql -uroot -p`. Use **demo** as the hostname in AnalyzeDB.
+
+For an external database, omit `--profile demo` and set the exact `CUSTOMER_DB_TARGETS` and permitted private addresses in `.env.hosted`. Keep plaintext disabled for hosted connections. Behind an HTTPS reverse proxy, set `APP_ORIGIN` to the public origin. Change the demo subnet and its allowed address together if they overlap your network.
+
+### Render and Supabase
+
+Use the [Render Blueprint](render.yaml) with a dedicated internal PostgreSQL database. Supply the Supabase session pooler host, user and password, a stable 64-character hex encryption key, the exact public HTTPS origin for both auth and frontend, and the approved customer endpoints. Use the customer database's DNS name and verified TLS. For a private MySQL service, include its resolved private IP in the allowlist. The Blueprint deploys the web application. A hosted MySQL database requires separate provisioning and data import.
+
 ## Getting started
 
 ### Prerequisites

@@ -2,6 +2,8 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './config/auth.js';
@@ -32,6 +34,19 @@ app.use('/api', healthRoutes);
 app.use('/api', databaseRoutes);
 app.use('/api', authRoutes);
 app.use('/api', projectRoutes);
+
+if (process.env.SERVE_FRONTEND === 'true') {
+  const dist = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
+  if (!existsSync(dist + 'index.html')) {
+    throw new Error('Build the frontend before starting the hosted service.');
+  }
+  app.use(express.static(dist, { index: false }));
+  app.get(/^(?!\/api(?:\/|$)).*$/, (req, res, next) => {
+    if (!req.accepts('html') || req.path.startsWith('/assets/')) return next();
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile('index.html', { root: dist });
+  });
+}
 
 app.use(notFoundHandler);
 app.use(errorHandler);
