@@ -109,9 +109,53 @@ function ConnectionForm({ close }: { close: () => void }) {
   </Card>;
 }
 
+function EditConnectionForm({ connection, close }: { connection: Connection; close: () => void }) {
+  const workspace = useWorkspace();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [username, setUsername] = useState(connection.username);
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const password = String(fields.get('password'));
+    setPending(true);
+    setError('');
+    try {
+      await getData<Connection>(`${workspace.projectPath}/connections/${connection.id}`, json('PATCH', {
+        name: String(fields.get('name')).trim(),
+        username: username.trim(),
+        ...(password ? { password } : {}),
+      }));
+      await workspace.refreshConnections();
+      close();
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+  return <Card className="form-card">
+    <SectionHeader title="Edit connection" subtitle={`${connection.database_name} · ${connection.host}:${connection.port}`} icon={DatabaseZap} iconTone="green"/>
+    {error && <Notice tone="error">{error}</Notice>}
+    <form className="form-stack" onSubmit={save}>
+      <div className="form-grid">
+        <label>Connection name<input name="name" required maxLength={150} defaultValue={connection.name}/></label>
+        <label>Username<input name="username" required maxLength={128} autoComplete="off" value={username} onChange={e => setUsername(e.target.value)}/></label>
+        <label>New password<input name="password" type="password" autoComplete="new-password" required={username.trim() !== connection.username} maxLength={1024}/></label>
+      </div>
+      <p className="muted">Leave the password empty to rename the connection. New credentials are tested before saving and disable index creation for this connection.</p>
+      <div className="form-actions">
+        <Button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save changes'}</Button>
+        <Button type="button" variant="secondary" disabled={pending} onClick={close}>Cancel</Button>
+      </div>
+    </form>
+  </Card>;
+}
+
 export function ConnectionsPage() {
   const workspace = useWorkspace();
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<Connection | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -137,10 +181,11 @@ export function ConnectionsPage() {
     finally { await workspace.refreshConnections(); setPending(null); }
   }
   return <>
-    <div className="page-heading"><PageTitle title="Connections" description={workspace.project ? `Manage database connections for ${workspace.project.name}.` : 'Manage and test your database connections.'} icon={DatabaseZap} iconTone="green"/><Button onClick={() => setShowForm(true)} disabled={!workspace.project || !!pending}><Plus size={16}/> Add connection</Button></div>
+    <div className="page-heading"><PageTitle title="Connections" description={workspace.project ? `Manage database connections for ${workspace.project.name}.` : 'Manage and test your database connections.'} icon={DatabaseZap} iconTone="green"/><Button onClick={() => setShowForm(true)} disabled={!workspace.project || !!pending || !!editing}><Plus size={16}/> Add connection</Button></div>
     {error && <Notice tone="error">{error}</Notice>}{message && <Notice tone="success">{message}</Notice>}
     {workspace.projects.isPending ? <Loading/> : workspace.projects.error ? <ErrorState error={workspace.projects.error} retry={() => void workspace.projects.refetch()}/> : !workspace.project ? <Empty title="Create a project first" description="A database connection must belong to a project." action={<Link className="button button-primary" to="/projects">Go to projects</Link>}/> : <>
       {showForm && <ConnectionForm key={workspace.project.id} close={() => setShowForm(false)}/>}
+      {editing && <EditConnectionForm key={editing.id} connection={editing} close={() => setEditing(null)}/>}
       {workspace.connections.isPending ? <Loading/> : workspace.connections.error ? <ErrorState error={workspace.connections.error} retry={() => void workspace.connections.refetch()}/> : <Card>
         <SectionHeader title="Saved connections" action={<Button variant="ghost" aria-label="Refresh connections" onClick={() => void workspace.connections.refetch()}><RefreshCw size={15}/></Button>}/>
         <DataTable rows={workspace.connections.data ?? []} rowKey={row => row.id} empty="No connections yet. Add a database to get started." columns={[
@@ -149,8 +194,13 @@ export function ConnectionsPage() {
           { title: 'Host', render: row => <code>{row.host}:{row.port}</code> },
           { title: 'Status', render: row => <Badge tone={row.connection_status === 'connected' ? 'success' : row.connection_status === 'failed' ? 'danger' : 'neutral'}>{row.connection_status}</Badge> },
           { title: 'Last tested', render: row => date(row.last_tested_at) },
-          { title: 'Index creation', render: row => row.engine === 'mysql' ? <div className="table-actions"><Badge tone={row.allow_index_creation ? 'success' : 'neutral'}>{row.allow_index_creation ? 'Enabled' : 'Disabled'}</Badge><Button variant="secondary" disabled={!!pending} onClick={() => void toggleIndexPolicy(row)}>{row.allow_index_creation ? 'Disable' : 'Enable'}</Button></div> : '—' },
-          { title: 'Actions', render: row => <div className="table-actions"><Button variant="secondary" onClick={() => { workspace.selectConnection(row.id); navigate('/schema'); }}>Explore</Button><Button variant="ghost" disabled={!!pending} onClick={() => void run(row, 'test')}>{pending === row.id ? 'Working…' : 'Test'}</Button><Button variant="ghost" aria-label={`Delete ${row.name}`} disabled={!!pending} onClick={() => void run(row, 'delete')}><Trash2 size={15}/></Button></div> },
+          { title: 'Index creation', render: row => row.engine === 'mysql' ? <div className="table-actions"><Badge tone={row.allow_index_creation ? 'success' : 'neutral'}>{row.allow_index_creation ? 'Enabled' : 'Disabled'}</Badge><Button variant="secondary" disabled={!!pending || !!editing} onClick={() => void toggleIndexPolicy(row)}>{row.allow_index_creation ? 'Disable' : 'Enable'}</Button></div> : '—' },
+          { title: 'Actions', render: row => <div className="table-actions">
+            <Button variant="secondary" onClick={() => { workspace.selectConnection(row.id); navigate('/schema'); }}>Explore</Button>
+            <Button variant="ghost" disabled={!!pending} onClick={() => void run(row, 'test')}>{pending === row.id ? 'Working…' : 'Test'}</Button>
+            <Button variant="ghost" aria-label={`Edit ${row.name}`} disabled={!!pending || showForm || !!editing} onClick={() => {setEditing(row); setError(''); setMessage(''); window.scrollTo(0, 0);}}><Pencil size={15}/></Button>
+            <Button variant="ghost" aria-label={`Delete ${row.name}`} disabled={!!pending || !!editing} onClick={() => void run(row, 'delete')}><Trash2 size={15}/></Button>
+          </div> },
         ]}/>
       </Card>}
     </>}

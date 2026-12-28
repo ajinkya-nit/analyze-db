@@ -24,6 +24,11 @@ test('sign in, create a project, test and save a connection, sign out', async ({
   await expect(page.getByText('Connection verified successfully.')).toBeVisible();
   await page.getByRole('button',{name:'Save connection'}).click();
   await expect(page.getByRole('cell',{name:'My database shop',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Edit My database'}).click();
+  await expect(page.getByLabel('New password')).toHaveValue('');
+  await page.getByLabel('Connection name').fill('Renamed database');
+  await page.getByRole('button',{name:'Save changes'}).click();
+  await expect(page.getByRole('cell',{name:'Renamed database shop',exact:true})).toBeVisible();
   expect(requests).toContain('POST /database/connections/validate');
   await page.getByRole('link',{name:'Settings',exact:true}).click();
   await page.getByRole('button',{name:'Sign out'}).click();
@@ -68,7 +73,7 @@ test('each intelligence page consumes scoped API data and SQL analysis persists 
   await expect(page.getByText('MySQL confirmed that the index was created.').first()).toBeVisible();
   await expect(page.getByRole('cell',{name:'Applied',exact:true})).toBeVisible();
   await expect(page.getByText('No matching candidates')).toBeVisible();
-  await nav.getByRole('link',{name:'Execution plans'}).click();
+  await page.getByRole('link',{name:'Compare execution plans'}).click();
   await expect(page.getByRole('heading',{name:'Query history'})).toBeVisible();
   await expect(page.getByRole('cell',{name:'-99%',exact:true})).toBeVisible();
   await page.getByLabel('Compare a recorded query').selectOption('1');

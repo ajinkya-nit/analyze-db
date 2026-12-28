@@ -144,6 +144,29 @@ export async function getProjectDatabaseConnection(
   return connection;
 }
 
+export async function editProjectDatabaseConnection(projectId, userId, connectionId, input) {
+  const connection = await getProjectDatabaseConnection(projectId, userId, connectionId);
+  const name = input.name.trim();
+  const username = input.username.trim();
+  if (input.password === undefined) {
+    if (username !== connection.username) throw new ApiError(400, 'Enter the password for the new database account.');
+    const renamed = await connectionRepository.updateDatabaseConnection(connectionId, projectId, { name });
+    if (!renamed) throw new ApiError(404, 'Database connection not found.');
+    return renamed;
+  }
+  const previous = await connectionRepository.findEncryptedCredential(connectionId, projectId);
+  if (!previous) throw new ApiError(404, 'Database connection not found.');
+  await verifyDatabaseConnection({
+    engine: connection.engine, host: connection.host, port: connection.port,
+    database: connection.database_name, username, password: input.password,
+  });
+  const updated = await connectionRepository.replaceVerifiedAccount(
+    connection, name, username, encryptCredential(input.password), previous.password_encrypted
+  );
+  if (!updated) throw new ApiError(409, 'The account changed during verification. Refresh the connection and retry.');
+  return updated;
+}
+
 export async function deleteProjectDatabaseConnection(
   projectId,
   userId,

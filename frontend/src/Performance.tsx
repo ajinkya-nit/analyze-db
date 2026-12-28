@@ -184,6 +184,8 @@ export function RecommendationsPage() {
       {operation.error && <Notice tone="error">{errorMessage(operation.error)}</Notice>}
       {operation.data && <Notice tone={operation.data.operation.status === 'applied' ? 'success' : operation.data.operation.status === 'failed' ? 'error' : 'info'}>{operation.data.operation.message ?? label(operation.data.operation.status)}</Notice>}
       {refreshWarning && <Notice>{refreshWarning}</Notice>}
+      {operation.data?.operation.status === 'applied' && !operation.isPending && !refreshWarning &&
+        <Link className="button button-secondary" to="/plans"><GitBranch size={15}/> Compare execution plans</Link>}
       <StatGrid items={[{ label: 'Candidates', value: result.candidateCount, icon: Layers3, iconTone: 'violet' },{ label: 'Recommended for review', value: result.recommendedCount, icon: Lightbulb, iconTone: 'amber' }]}/>
       <label className="filter-checkbox"><input type="checkbox" checked={onlyRecommended} onChange={e => setOnlyRecommended(e.target.checked)}/> Recommended candidates only</label>
       <div className="stack">{result.candidates.filter(candidate => !onlyRecommended || candidate.isRecommendedForReview).map((candidate,i) => <CandidateCard key={`${candidate.indexName}-${i}`} candidate={candidate} busy={operation.isPending || !!refreshWarning} apply={connection?.allow_index_creation ? apply : undefined}/>)}{!result.candidates.some(candidate => !onlyRecommended || candidate.isRecommendedForReview) && <Empty title="No matching candidates" description="The analyzer did not return candidates matching this filter."/>}</div>

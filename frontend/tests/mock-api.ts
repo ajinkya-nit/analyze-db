@@ -49,6 +49,12 @@ export async function mockApi(page: Page, signedIn = true, seeded = true) {
       connections = [...connections,created]; return respond(created,201);
     }
     if (path.endsWith('/test')) return respond({connected:true});
+    if (/\/connections\/[^/]+$/.test(path) && method === 'PATCH') {
+      const id = path.split('/').at(-1);
+      const {name, username, password} = request.postDataJSON();
+      connections = connections.map(item => item.id === id ? {...item, name, username, allow_index_creation:password ? false : item.allow_index_creation} : item);
+      return respond(connections.find(item => item.id === id));
+    }
     if (path.endsWith('/index-policy')) {
       const id = path.split('/').at(-2);
       connections = connections.map(item => item.id === id ? {...item, allow_index_creation:request.postDataJSON().enabled} : item);

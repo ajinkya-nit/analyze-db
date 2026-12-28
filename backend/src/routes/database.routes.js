@@ -12,6 +12,7 @@ import {
 import {
   validateDatabaseConnection,
   validateCreateDatabaseConnection,
+  validateConnectionEdit,
 } from '../validators/database.validator.js';
 
 import {
@@ -46,6 +47,7 @@ import {
 
 import {
   createConnection,
+  editConnection,
   getConnections,
   getConnection,
   deleteConnection,
@@ -97,6 +99,13 @@ router.get(
   '/projects/:projectId/connections/:connectionId',
   validateUuidParams('projectId', 'connectionId'),
   getConnection
+);
+
+router.patch(
+  '/projects/:projectId/connections/:connectionId',
+  validateUuidParams('projectId', 'connectionId'),
+  validateRequest(validateConnectionEdit),
+  editConnection
 );
 
 // Delete a connection belonging to a project.

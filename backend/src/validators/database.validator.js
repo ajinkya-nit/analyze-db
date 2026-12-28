@@ -72,3 +72,17 @@ export function validateCreateDatabaseConnection(req) {
 
   return errors;
 }
+
+export function validateConnectionEdit({ body }) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return ['Expected a connection edit object.'];
+  const errors = [];
+  if (Object.keys(body).some(key => !['name', 'username', 'password'].includes(key))) {
+    errors.push('Only the connection name and account credentials can be edited.');
+  }
+  if (!isNonEmptyString(body.name) || !isValidLength(body.name, 1, 150)) errors.push('Enter a connection name up to 150 characters.');
+  if (!isNonEmptyString(body.username) || !isValidLength(body.username, 1, 128)) errors.push('Enter a username up to 128 characters.');
+  if (body.password !== undefined && (!isNonEmptyString(body.password) || body.password.length > 1024)) {
+    errors.push('Enter a valid password up to 1,024 characters.');
+  }
+  return errors;
+}

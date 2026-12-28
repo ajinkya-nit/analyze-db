@@ -215,6 +215,21 @@ test(
     assert.equal(observations[0].summary.kind, 'execution');
     assert.ok(!JSON.stringify(observations).includes('private-literal'));
     assert.notEqual(observations[1].query_id, plans[0].query_id);
+    const edit = {name: 'Updated fixture', username: 'reader'};
+    await request(optimizerUrl, edit, 400, 'PATCH');
+    await request(optimizerUrl, { ...edit, password: 'wrong-password' }, 422, 'PATCH');
+    const original = await request(optimizerUrl);
+    assert.equal(original.username, 'optimizer');
+    assert.equal(original.allow_index_creation, true);
+    const updated = await request(optimizerUrl, { ...edit, password: target.password }, 200, 'PATCH');
+    assert.equal(updated.allow_index_creation, false);
+    assert.equal(updated.username, 'reader');
+    assert.equal(updated.password_encrypted, undefined);
+    assert.equal(updated.password, undefined);
+    await request(optimizerUrl + '/test', {});
+    await request(optimizerUrl, { ...edit, host: 'different-host' }, 400, 'PATCH');
+    await request(optimizerUrl, { ...edit, name: 'Renamed' }, 200, 'PATCH');
+    assert.equal((await request(optimizerUrl + '/query-performance/history')).length, 2);
     const pg = await request(
       root,
       {
@@ -246,5 +261,6 @@ test(
     await request(url + '/query-performance/execute', { sql }, 404);
     await request(optimizerUrl + '/index-operations', undefined, 404);
     await request(optimizerUrl + '/query-performance/history', undefined, 404);
+    await request(optimizerUrl, edit, 404, 'PATCH');
   }
 );

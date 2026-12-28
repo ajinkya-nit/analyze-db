@@ -21,7 +21,7 @@ Investigating a slow query often involves switching between a SQL client, execut
 
 | Area | Capabilities |
 | --- | --- |
-| **Workspace** | Organize database connections into projects, verify credentials, and switch between databases. |
+| **Workspace** | Organize connections into projects, switch databases, and verify replacement credentials before saving. |
 | **Schema intelligence** | Discover tables, views, columns, keys, indexes, and database statistics. Explore foreign-key relationships visually and compare numbered schema snapshots. |
 | **SQL analyzer** | Run supported SELECT statements, preview results, and inspect optimizer estimates with EXPLAIN. Compare the latest 100 runs and plans per connection without saving raw SQL or result values. |
 | **Index intelligence** | Identify duplicate and redundant indexes, coverage gaps, and foreign-key indexing issues. |
@@ -261,6 +261,8 @@ GRANT SELECT, SHOW VIEW ON analyzedb_demo.* TO 'analyzedb_reader'@'%';
 In AnalyzeDB, create a connection with engine **MySQL**, hostname `127.0.0.1`, port `3306`, database `analyzedb_demo`, and your reader account credentials. Test the connection, save it, then discover the schema.
 
 The bundled demo is small and suitable for exploring the application. For realistic index recommendations and workload analysis, connect a representative database with larger tables.
+
+Use the pencil button in **Connections** to rename a saved connection or change its database account. Enter a new password to verify and save replacement credentials. A failed verification preserves the existing account. A successful replacement disables index creation until you explicitly enable it again. Create a new connection for a different database endpoint so each database has its own history.
 
 ## Using AnalyzeDB
 

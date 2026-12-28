@@ -41,6 +41,7 @@ Engine defaults to `mysql`. Use `postgresql` for PostgreSQL. All paths below are
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | /test | Check saved credentials |
+| PATCH | / | Rename a connection or replace its verified account credentials |
 | POST | /schema/discover | Refresh metadata and save a numbered snapshot |
 | GET | /schema | Read cached metadata |
 | GET | /schema/summary or /schema/relationships | Inspect structure and foreign keys |

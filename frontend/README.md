@@ -46,7 +46,7 @@ Project selection and database selection persist per account. Query-analysis res
 | /login and /register | Better Auth cookie-based authentication |
 | / | Live database dashboard |
 | /projects | Create, edit and delete projects |
-| /connections | Test, add, select and remove database connections; enable reviewed MySQL index creation |
+| /connections | Test, add, rename and remove connections, replace credentials and enable reviewed MySQL index creation |
 | /schema | Discover metadata, search objects and explore columns, indexes and relationships |
 | /relationships | Interactive relationship graph and relationship details |
 | /history | List and compare saved schema snapshots |

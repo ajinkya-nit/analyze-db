@@ -86,6 +86,13 @@ test('real browser workflow with MySQL and PostgreSQL fixtures', async ({ page }
   await expect(page.getByRole('heading',{name:'Query history'})).toBeVisible();
   await expect(page.getByText('Previous analysis', {exact:false})).toBeVisible();
   await expect(page.getByRole('cell',{name:/idx_adb_customers_email_verified.*est. rows/})).toBeVisible();
+  await nav.getByRole('link',{name:'Connections'}).click();
+  await page.getByRole('button',{name:'Edit MySQL fixture'}).click();
+  await page.getByLabel('Username').fill('reader');
+  await page.getByLabel('New password').fill(mysqlPassword);
+  await page.getByRole('button',{name:'Save changes'}).click();
+  await expect(page.getByRole('button',{name:'Enable',exact:true})).toBeVisible({timeout:15000});
+  await expect(page.getByRole('heading',{name:'Edit connection'})).toHaveCount(0);
 
   await nav.getByRole('link',{name:'Connections'}).click();
   await page.getByRole('button',{name:'Add connection'}).click();

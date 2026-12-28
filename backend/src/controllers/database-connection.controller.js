@@ -1,5 +1,6 @@
 import {
   createProjectDatabaseConnection,
+  editProjectDatabaseConnection,
   getProjectDatabaseConnections,
   getProjectDatabaseConnection,
   deleteProjectDatabaseConnection,
@@ -45,6 +46,11 @@ export async function getConnection(req, res) {
     message: 'Database connection retrieved successfully.',
     data: connection,
   });
+}
+
+export async function editConnection(req, res) {
+  const data = await editProjectDatabaseConnection(req.params.projectId, req.user.id, req.params.connectionId, req.body);
+  res.json({ success: true, data });
 }
 
 export async function deleteConnection(req, res) {

@@ -85,6 +85,18 @@ export async function updateIndexCreationPolicy(connectionId, projectId, enabled
   return result.rows[0] ?? null;
 }
 
+export async function replaceVerifiedAccount(connection, name, username, encryptedPassword, previousPassword) {
+  const result = await postgresPool.query(
+    `UPDATE database_connections
+     SET name=$3, username=$4, password_encrypted=$5, updated_at=NOW(),
+         connection_status='connected', last_tested_at=NOW(), allow_index_creation=FALSE
+     WHERE id=$1 AND project_id=$2 AND username=$6 AND password_encrypted IS NOT DISTINCT FROM $7
+     RETURNING ${SAFE_CONNECTION_COLUMNS}`,
+    [connection.id, connection.project_id, name, username, encryptedPassword, connection.username, previousPassword]
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function findDatabaseConnectionsByProjectId(projectId) {
   const result = await postgresPool.query(
     `SELECT ${SAFE_CONNECTION_COLUMNS}
